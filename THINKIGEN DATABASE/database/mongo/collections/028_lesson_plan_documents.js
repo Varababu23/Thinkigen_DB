@@ -89,7 +89,19 @@ var validator = {
                                     }
                                 ]
                             },
-                            teacher_id: { bsonType: ["int", "long"], minimum: 1 }
+                            timetable_period_id: {
+                                bsonType: ["int", "long", "null"],
+                                minimum: 1
+                            },
+                            teacher_id: { bsonType: ["int", "long"], minimum: 1 },
+                            period_number: {
+                                bsonType: ["int", "long", "null"],
+                                minimum: 1,
+                                maximum: 10
+                            },
+                            period_date: {
+                                bsonType: ["date", "null"]
+                            }
                         }
                     },
 
@@ -116,9 +128,17 @@ var validator = {
                                 bsonType: ["string", "int", "long", "null"],
                                 maxLength: 128
                             },
+                            chapter_name: {
+                                bsonType: ["string", "null"],
+                                maxLength: 200
+                            },
                             topic_id: {
                                 bsonType: ["string", "int", "long", "null"],
                                 maxLength: 128
+                            },
+                            topic_name: {
+                                bsonType: ["string", "null"],
+                                maxLength: 200
                             }
                         }
                     },
@@ -546,6 +566,25 @@ var indexes = [
                 "storage_cleanup.status": { $in: ["PENDING", "FAILED"] }
             }
         }
+    },
+    // 13. Timetable Date lookup: Lesson plans by class, section, and scheduled date
+    {
+        key: {
+            "tenant.school_id": 1,
+            "academic_scope.class_id": 1,
+            "academic_scope.section_id": 1,
+            "lesson_plan.period_date": 1,
+            "lifecycle.status": 1
+        },
+        options: { name: "ix_lesson_plan_documents_tenant_class_date" }
+    },
+    // 14. Timetable Period ID lookup: Direct 1:1 foreign key binding to SQL Server timetable_period
+    {
+        key: {
+            "lesson_plan.timetable_period_id": 1,
+            "lifecycle.status": 1
+        },
+        options: { name: "ix_lesson_plan_documents_timetable_period" }
     }
 ];
 

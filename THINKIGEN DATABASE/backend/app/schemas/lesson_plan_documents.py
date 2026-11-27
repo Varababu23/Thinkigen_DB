@@ -13,7 +13,7 @@ Enforces:
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import datetime, date
 from enum import Enum
 from typing import Optional, Union, List
 from pydantic import BaseModel, Field, model_validator, field_validator, ConfigDict
@@ -78,7 +78,10 @@ class LessonPlanScope(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     lesson_plan_id: Union[int, str] = Field(..., description="SQL Server lesson_plan_id")
+    timetable_period_id: Optional[int] = Field(None, ge=1, description="SQL Server timetable_period_id (1:1 binding)")
     teacher_id: int = Field(..., ge=1, description="SQL Server teacher_id / user_id")
+    period_number: Optional[int] = Field(None, ge=1, le=10, description="Timetable period number (1..10)")
+    period_date: Optional[Union[date, datetime]] = Field(None, description="Timetable period calendar date")
 
 
 class AcademicScope(BaseModel):
@@ -88,7 +91,9 @@ class AcademicScope(BaseModel):
     section_id: Optional[int] = Field(None, ge=1, description="SQL Server section_id (null for class-wide)")
     subject_id: Optional[int] = Field(None, ge=1, description="SQL Server subject_id (null for cross-subject)")
     chapter_id: Optional[Union[str, int]] = Field(None, max_length=128, description="Syllabus chapter identifier")
+    chapter_name: Optional[str] = Field(None, max_length=200, description="Syllabus chapter title")
     topic_id: Optional[Union[str, int]] = Field(None, max_length=128, description="Syllabus topic identifier")
+    topic_name: Optional[str] = Field(None, max_length=200, description="Syllabus topic title")
 
     @model_validator(mode="after")
     def validate_curriculum_hierarchy(self) -> AcademicScope:

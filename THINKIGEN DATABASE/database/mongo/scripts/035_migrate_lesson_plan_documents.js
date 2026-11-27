@@ -86,7 +86,19 @@ Standalone, zero-downtime deployment and migration script for lesson_plan_docume
                                         }
                                     ]
                                 },
-                                teacher_id: { bsonType: ["int", "long"], minimum: 1 }
+                                timetable_period_id: {
+                                    bsonType: ["int", "long", "null"],
+                                    minimum: 1
+                                },
+                                teacher_id: { bsonType: ["int", "long"], minimum: 1 },
+                                period_number: {
+                                    bsonType: ["int", "long", "null"],
+                                    minimum: 1,
+                                    maximum: 10
+                                },
+                                period_date: {
+                                    bsonType: ["date", "null"]
+                                }
                             }
                         },
                         academic_scope: {
@@ -101,9 +113,17 @@ Standalone, zero-downtime deployment and migration script for lesson_plan_docume
                                     bsonType: ["string", "int", "long", "null"],
                                     maxLength: 128
                                 },
+                                chapter_name: {
+                                    bsonType: ["string", "null"],
+                                    maxLength: 200
+                                },
                                 topic_id: {
                                     bsonType: ["string", "int", "long", "null"],
                                     maxLength: 128
+                                },
+                                topic_name: {
+                                    bsonType: ["string", "null"],
+                                    maxLength: 200
                                 }
                             }
                         },
@@ -375,7 +395,7 @@ Standalone, zero-downtime deployment and migration script for lesson_plan_docume
     // -------------------------------------------------------------------------
     // STEP 3: Reconcile Production Indexes
     // -------------------------------------------------------------------------
-    print("\n[STEP 3] Reconciling all 12 production indexes...");
+    print("\n[STEP 3] Reconciling all 14 production indexes...");
 
     var indexes = [
         { key: { document_id: 1 }, options: { unique: true, name: "uq_lesson_plan_documents_document_id" } },
@@ -401,6 +421,23 @@ Standalone, zero-downtime deployment and migration script for lesson_plan_docume
                 name: "ix_lesson_plan_documents_storage_cleanup",
                 partialFilterExpression: { "storage_cleanup.status": { $in: ["PENDING", "FAILED"] } }
             }
+        },
+        {
+            key: {
+                "tenant.school_id": 1,
+                "academic_scope.class_id": 1,
+                "academic_scope.section_id": 1,
+                "lesson_plan.period_date": 1,
+                "lifecycle.status": 1
+            },
+            options: { name: "ix_lesson_plan_documents_tenant_class_date" }
+        },
+        {
+            key: {
+                "lesson_plan.timetable_period_id": 1,
+                "lifecycle.status": 1
+            },
+            options: { name: "ix_lesson_plan_documents_timetable_period" }
         }
     ];
 
@@ -437,7 +474,7 @@ Standalone, zero-downtime deployment and migration script for lesson_plan_docume
     print("DEPLOYMENT & MIGRATION SUMMARY");
     print("Collection:        " + COLLECTION_NAME);
     print("Total Documents:   " + count);
-    print("Total Indexes:     " + idxCount + " (1 default _id_ + 12 workload indexes)");
+    print("Total Indexes:     " + idxCount + " (1 default _id_ + 14 workload indexes)");
     print("Schema Validation: STRICT (BSON jsonSchema with cross-field invariants)");
     print("Status:            SUCCESS");
     print("================================================================================");

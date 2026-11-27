@@ -130,6 +130,25 @@ PURPOSE:
                     "storage_cleanup.status": { $in: ["PENDING", "FAILED"] }
                 }
             }
+        },
+        // 13. Timetable Date lookup: Lesson plans by class, section, and scheduled date
+        {
+            key: {
+                "tenant.school_id": 1,
+                "academic_scope.class_id": 1,
+                "academic_scope.section_id": 1,
+                "lesson_plan.period_date": 1,
+                "lifecycle.status": 1
+            },
+            options: { name: "ix_lesson_plan_documents_tenant_class_date" }
+        },
+        // 14. Timetable Period ID lookup: Direct 1:1 foreign key binding to SQL Server timetable_period
+        {
+            key: {
+                "lesson_plan.timetable_period_id": 1,
+                "lifecycle.status": 1
+            },
+            options: { name: "ix_lesson_plan_documents_timetable_period" }
         }
     ];
 
