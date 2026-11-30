@@ -106,16 +106,16 @@ BEGIN TRY
 
     INSERT INTO #PeriodSlots (period_number, period_name, start_time, end_time, period_type, default_subject_id)
     VALUES
-        (1,  N'Period 1',        '08:30', '09:15', N'CLASS', 1),
-        (2,  N'Period 2',        '09:15', '10:00', N'CLASS', 2),
-        (3,  N'Morning Break',   '10:00', '10:15', N'BREAK', NULL),
-        (4,  N'Period 3',        '10:15', '11:00', N'CLASS', 3),
-        (5,  N'Period 4',        '11:00', '11:45', N'CLASS', 4),
-        (6,  N'Lunch Break',     '11:45', '12:30', N'LUNCH', NULL),
-        (7,  N'Period 5',        '12:30', '13:15', N'CLASS', 5),
-        (8,  N'Period 6',        '13:15', '14:00', N'CLASS', 6),
-        (9,  N'Afternoon Break', '14:00', '14:15', N'BREAK', NULL),
-        (10, N'Period 7',        '14:15', '15:00', N'CLASS', 1);
+        (1,  N'English',            '08:30', '09:15', N'CLASS', 1),
+        (2,  N'Mathematics',        '09:15', '10:00', N'CLASS', 2),
+        (3,  N'Morning Break',      '10:00', '10:15', N'BREAK', NULL),
+        (4,  N'Science',            '10:15', '11:00', N'CLASS', 3),
+        (5,  N'Social Science',     '11:00', '11:45', N'CLASS', 4),
+        (6,  N'Lunch Break',        '11:45', '12:30', N'LUNCH', NULL),
+        (7,  N'Computer Science',   '12:30', '13:15', N'CLASS', 5),
+        (8,  N'Physical Education', '13:15', '14:00', N'CLASS', 6),
+        (9,  N'Afternoon Break',    '14:00', '14:15', N'BREAK', NULL),
+        (10, N'English',            '14:15', '15:00', N'CLASS', 1);
 
     -- -------------------------------------------------------------------------
     -- 4. DEFINE CURRICULUM TOPICS (Dynamic 9-Week Rotation for All Subjects)

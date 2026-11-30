@@ -901,7 +901,7 @@ BEGIN TRY
             sec.section_id,
             nd.pdate,
             1,
-            N'Period 1',
+            N'English',
             CAST('08:30:00' AS TIME(0)),
             CAST('09:15:00' AS TIME(0)),
             N'CLASS',

@@ -17,6 +17,7 @@ BEGIN
         school_id          BIGINT          NOT NULL,
         branch_id          BIGINT          NOT NULL,
         subject_id         BIGINT          NULL,
+        subject_department_id BIGINT       NULL,
         designation        VARCHAR(100)    NOT NULL,
         employee_code      NVARCHAR(50)    NOT NULL,
         first_name         NVARCHAR(100)   NOT NULL,
@@ -39,6 +40,7 @@ BEGIN
         CONSTRAINT FK_teacher_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
         CONSTRAINT FK_teacher_branch_scope FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id),
         CONSTRAINT FK_teacher_subject FOREIGN KEY (subject_id) REFERENCES management_schema.subject (subject_id),
+        CONSTRAINT FK_teacher_subject_department FOREIGN KEY (subject_department_id) REFERENCES management_schema.subject_department (department_id),
         CONSTRAINT FK_teacher_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id),
         CONSTRAINT FK_teacher_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)
     );
@@ -52,6 +54,52 @@ IF NOT EXISTS (
 BEGIN
     CREATE NONCLUSTERED INDEX IX_teacher_school_branch_active
         ON teachers_schema.teacher (school_id, branch_id, is_active);
+END;
+GO
+
+IF COL_LENGTH(N'teachers_schema.teacher', N'subject_department_id') IS NULL
+BEGIN
+    ALTER TABLE teachers_schema.teacher
+        ADD subject_department_id BIGINT NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_teacher_subject_department'
+      AND parent_object_id = OBJECT_ID(N'teachers_schema.teacher')
+)
+   AND OBJECT_ID(N'management_schema.subject_department', N'U') IS NOT NULL
+BEGIN
+    ALTER TABLE teachers_schema.teacher
+        ADD CONSTRAINT FK_teacher_subject_department
+        FOREIGN KEY (subject_department_id) REFERENCES management_schema.subject_department (department_id);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_teacher_subject_department'
+      AND object_id = OBJECT_ID(N'teachers_schema.teacher')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_teacher_subject_department
+        ON teachers_schema.teacher (subject_department_id)
+        WHERE subject_department_id IS NOT NULL;
+END;
+GO
+
+-- Add FK from subject_department to teacher for HOD if missing
+IF NOT EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_subject_department_hod_teacher'
+      AND parent_object_id = OBJECT_ID(N'management_schema.subject_department')
+)
+   AND OBJECT_ID(N'management_schema.subject_department', N'U') IS NOT NULL
+BEGIN
+    ALTER TABLE management_schema.subject_department
+        ADD CONSTRAINT FK_subject_department_hod_teacher
+        FOREIGN KEY (hod_teacher_id) REFERENCES teachers_schema.teacher (teacher_id);
 END;
 GO
 
@@ -158,6 +206,8 @@ BEGIN
         class_subject_id               BIGINT          NOT NULL,
         subject_id                     BIGINT          NOT NULL,
         teacher_id                     BIGINT          NOT NULL,
+        effective_from                 DATE            NOT NULL CONSTRAINT DF_teacher_subject_assignment_effective_from DEFAULT (CAST(SYSUTCDATETIME() AS DATE)),
+        effective_to                   DATE            NULL,
         is_active                      BIT             NOT NULL CONSTRAINT DF_teacher_subject_assignment_is_active DEFAULT (1),
         created_at                     DATETIME2(0)    NOT NULL CONSTRAINT DF_teacher_subject_assignment_created_at DEFAULT (SYSUTCDATETIME()),
         created_by                     BIGINT          NOT NULL,
@@ -165,8 +215,7 @@ BEGIN
         updated_by                     BIGINT          NULL,
         row_version                    ROWVERSION      NOT NULL,
         CONSTRAINT PK_teacher_subject_assignment PRIMARY KEY CLUSTERED (teacher_subject_assignment_id),
-        CONSTRAINT UQ_teacher_subject_assignment_scope UNIQUE NONCLUSTERED
-            (school_id, branch_id, academic_year_id, class_id, section_id, subject_id),
+        CONSTRAINT CK_teacher_subject_assignment_dates CHECK (effective_to IS NULL OR effective_to >= effective_from),
         CONSTRAINT FK_teacher_subject_assignment_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
         CONSTRAINT FK_teacher_subject_assignment_branch_scope FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id),
         CONSTRAINT FK_teacher_subject_assignment_academic_year_scope FOREIGN KEY (school_id, academic_year_id) REFERENCES management_schema.academic_year (school_id, academic_year_id),
@@ -178,6 +227,110 @@ BEGIN
         CONSTRAINT FK_teacher_subject_assignment_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id),
         CONSTRAINT FK_teacher_subject_assignment_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)
     );
+END;
+GO
+
+IF OBJECT_ID(N'teachers_schema.teacher_subject_assignment', N'U') IS NOT NULL
+BEGIN
+    SET XACT_ABORT ON;
+
+    IF COL_LENGTH(N'teachers_schema.teacher_subject_assignment', N'effective_from') IS NULL
+    BEGIN
+        ALTER TABLE teachers_schema.teacher_subject_assignment
+            ADD effective_from DATE NULL;
+    END;
+
+    IF COL_LENGTH(N'teachers_schema.teacher_subject_assignment', N'effective_to') IS NULL
+    BEGIN
+        ALTER TABLE teachers_schema.teacher_subject_assignment
+            ADD effective_to DATE NULL;
+    END;
+END;
+GO
+
+IF OBJECT_ID(N'teachers_schema.teacher_subject_assignment', N'U') IS NOT NULL
+   AND EXISTS (SELECT 1 FROM teachers_schema.teacher_subject_assignment WHERE effective_from IS NULL)
+BEGIN
+    UPDATE tsa
+    SET tsa.effective_from = COALESCE(ay.start_date, CAST(tsa.created_at AS DATE)),
+        tsa.effective_to   = ay.end_date
+    FROM teachers_schema.teacher_subject_assignment tsa
+    LEFT JOIN management_schema.academic_year ay
+        ON ay.school_id = tsa.school_id
+       AND ay.academic_year_id = tsa.academic_year_id
+    WHERE tsa.effective_from IS NULL;
+END;
+GO
+
+IF OBJECT_ID(N'teachers_schema.teacher_subject_assignment', N'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.default_constraints
+        WHERE name = N'DF_teacher_subject_assignment_effective_from'
+          AND parent_object_id = OBJECT_ID(N'teachers_schema.teacher_subject_assignment')
+    )
+    BEGIN
+        ALTER TABLE teachers_schema.teacher_subject_assignment
+            ADD CONSTRAINT DF_teacher_subject_assignment_effective_from DEFAULT (CAST(SYSUTCDATETIME() AS DATE)) FOR effective_from;
+    END;
+
+    IF EXISTS (
+        SELECT 1 FROM sys.columns
+        WHERE object_id = OBJECT_ID(N'teachers_schema.teacher_subject_assignment')
+          AND name = N'effective_from'
+          AND is_nullable = 1
+    )
+    BEGIN
+        ALTER TABLE teachers_schema.teacher_subject_assignment
+            ALTER COLUMN effective_from DATE NOT NULL;
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.check_constraints
+        WHERE name = N'CK_teacher_subject_assignment_dates'
+          AND parent_object_id = OBJECT_ID(N'teachers_schema.teacher_subject_assignment')
+    )
+    BEGIN
+        ALTER TABLE teachers_schema.teacher_subject_assignment
+            WITH CHECK ADD CONSTRAINT CK_teacher_subject_assignment_dates
+            CHECK (effective_to IS NULL OR effective_to >= effective_from);
+    END;
+
+    IF EXISTS (
+        SELECT 1 FROM sys.key_constraints
+        WHERE name = N'UQ_teacher_subject_assignment_scope'
+          AND parent_object_id = OBJECT_ID(N'teachers_schema.teacher_subject_assignment')
+    )
+    BEGIN
+        ALTER TABLE teachers_schema.teacher_subject_assignment
+            DROP CONSTRAINT UQ_teacher_subject_assignment_scope;
+    END;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'UX_teacher_subject_assignment_active_scope'
+      AND object_id = OBJECT_ID(N'teachers_schema.teacher_subject_assignment')
+)
+BEGIN
+    CREATE UNIQUE NONCLUSTERED INDEX UX_teacher_subject_assignment_active_scope
+        ON teachers_schema.teacher_subject_assignment
+        (school_id, branch_id, academic_year_id, class_id, section_id, subject_id)
+        WHERE is_active = 1;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_teacher_subject_assignment_dates'
+      AND object_id = OBJECT_ID(N'teachers_schema.teacher_subject_assignment')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_teacher_subject_assignment_dates
+        ON teachers_schema.teacher_subject_assignment
+        (class_id, section_id, subject_id, effective_from, effective_to)
+        INCLUDE (teacher_id, is_active);
 END;
 GO
 

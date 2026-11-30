@@ -16,6 +16,11 @@ The active student placement must be unique according to the approved lifecycle 
 
 Historical placement must remain queryable.
 
+## Student medical profiles
+
+- Every student has at most one active medical profile in `student_schema.student_medical` (enforced via `UQ_student_medical_student`).
+- Foreign key `FK_student_medical_student` links `student_schema.student_medical(student_id)` to `student_schema.student(student_id)` with `ON DELETE NO ACTION` to protect clinical history.
+
 ## Subject mappings
 
 Subject master is reused.
@@ -25,3 +30,10 @@ SchoolSubject controls school-level availability.
 ClassSubject controls class-level assignment.
 
 Do not create a new subject row merely to assign an existing subject to another class.
+
+## Department mappings
+
+- Subject departments (`management_schema.subject_department`) are institutional branch units scoped by `(school_id, branch_id, subject_id)`.
+- Teachers are linked to their department via `teachers_schema.teacher.subject_department_id`.
+- The subject department maintains denormalized, validated JSON arrays (`teacher_ids`, `user_ids`, `teacher_names`) for high-performance self-contained API payloads.
+- Head of Department (HOD) is designated via `hod_teacher_id` and `hod_user_id`.

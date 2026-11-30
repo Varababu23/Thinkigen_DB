@@ -34,6 +34,49 @@ BEGIN
 END;
 GO
 
+/* Management Staff Master Profile for Admin */
+IF OBJECT_ID(N'management_schema.management_staff', N'U') IS NOT NULL
+BEGIN
+    DECLARE @AdminUserId BIGINT = (SELECT user_id FROM security_schema.users WHERE email_address = N'admin@thinkigen.local');
+    DECLARE @DevSchoolId BIGINT = (SELECT TOP 1 school_id FROM management_schema.school ORDER BY school_id);
+
+    IF @AdminUserId IS NOT NULL AND @DevSchoolId IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM management_schema.management_staff WHERE user_id = @AdminUserId)
+    BEGIN
+        INSERT INTO management_schema.management_staff
+        (
+            user_id,
+            school_id,
+            branch_id,
+            role_name,
+            employee_code,
+            first_name,
+            last_name,
+            designation,
+            department,
+            email_address,
+            status,
+            is_active
+        )
+        VALUES
+        (
+            @AdminUserId,
+            @DevSchoolId,
+            NULL,
+            N'SUPER_ADMIN',
+            N'MGT-001',
+            N'Dev',
+            N'Admin',
+            N'System Administrator',
+            N'Executive Administration',
+            N'admin@thinkigen.local',
+            N'ACTIVE',
+            1
+        );
+    END;
+END;
+GO
+
 /* Track applied modules */
 DECLARE @modules TABLE (migration_name NVARCHAR(200));
 INSERT INTO @modules (migration_name) VALUES

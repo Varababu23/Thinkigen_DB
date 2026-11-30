@@ -17,7 +17,7 @@ let state = {
       timetable_id: 1,
       period_date: "2026-09-16",
       period_number: 1,
-      period_name: "Period 1",
+      period_name: "Mathematics",
       start_time: "08:30:00",
       end_time: "09:15:00",
       start_time_ist: "08:30:00",
@@ -40,7 +40,7 @@ let state = {
       timetable_id: 1,
       period_date: "2026-09-16",
       period_number: 2,
-      period_name: "Period 2",
+      period_name: "Science",
       start_time: "09:15:00",
       end_time: "10:00:00",
       start_time_ist: "09:15:00",
@@ -86,7 +86,7 @@ let state = {
       timetable_id: 1,
       period_date: "2026-09-16",
       period_number: 4,
-      period_name: "Period 3",
+      period_name: "English",
       start_time: "10:15:00",
       end_time: "11:00:00",
       start_time_ist: "10:15:00",
@@ -132,7 +132,7 @@ let state = {
       timetable_id: 2,
       period_date: "2026-09-16",
       period_number: 6,
-      period_name: "Period 4 (Class 9-B)",
+      period_name: "Mathematics",
       start_time: "12:30:00",
       end_time: "13:15:00",
       start_time_ist: "12:30:00",
@@ -346,7 +346,7 @@ function renderTimeline() {
     // Column 1: Time & Period Number
     const timeCol = `
       <div class="period-time-col">
-        <span class="period-num-badge">${period.period_name || `Slot #${period.period_number}`}</span>
+        <span class="period-num-badge">Period ${period.period_number}</span>
         <span class="period-time-range">${period.start_time_ist.substring(0, 5)} - ${period.end_time_ist.substring(0, 5)}</span>
         <span class="period-duration">45 mins</span>
       </div>
@@ -378,7 +378,7 @@ function renderTimeline() {
     const detailsCol = `
       <div class="period-details-col">
         <div class="period-title-row">
-          <span class="period-subject-name">${isClass ? period.subject_name : (period.activity_name || period.period_name)}</span>
+          <span class="period-subject-name">${isClass ? (period.period_name || period.subject_name) : (period.activity_name || period.period_name)}</span>
           <span class="period-type-chip chip-${period.period_type.toLowerCase()}">${period.period_type}</span>
           ${period.class_name ? `<span class="badge-tag" style="background: rgba(255,255,255,0.06); color:#cbd5e1;">${period.class_name}</span>` : ""}
         </div>

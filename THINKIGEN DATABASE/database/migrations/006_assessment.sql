@@ -37,6 +37,10 @@ BEGIN
         assessment_type        NVARCHAR(50)    NOT NULL,
         assessment_date        DATE            NOT NULL CONSTRAINT DF_assessment_date DEFAULT (CAST(SYSUTCDATETIME() AS DATE)),
         max_marks              DECIMAL(6, 2)   NOT NULL,
+        chapter_ids            NVARCHAR(MAX)   NULL,
+        chapter_names          NVARCHAR(MAX)   NULL,
+        topic_ids              NVARCHAR(MAX)   NULL,
+        topic_names            NVARCHAR(MAX)   NULL,
         is_active              BIT             NOT NULL CONSTRAINT DF_assessment_is_active DEFAULT (1),
         created_at             DATETIME2(0)    NOT NULL CONSTRAINT DF_assessment_created_at DEFAULT (SYSUTCDATETIME()),
         created_by             BIGINT          NOT NULL,
@@ -45,7 +49,15 @@ BEGIN
         row_version            ROWVERSION      NOT NULL,
         CONSTRAINT PK_assessment PRIMARY KEY CLUSTERED (assessment_id),
         CONSTRAINT CK_assessment_type CHECK
-            (assessment_type IN (N'PROJECT_WORK', N'PROJECT', N'SLIP_TEST', N'QUIZ', N'OTHER')),
+            (assessment_type IN (N'UNIT_TEST', N'PROJECT_WORK', N'SLIP_TEST', N'QUIZ', N'OTHER')),
+        CONSTRAINT CK_assessment_chapter_ids_json CHECK
+            (chapter_ids IS NULL OR ISJSON(chapter_ids) = 1),
+        CONSTRAINT CK_assessment_chapter_names_json CHECK
+            (chapter_names IS NULL OR ISJSON(chapter_names) = 1),
+        CONSTRAINT CK_assessment_topic_ids_json CHECK
+            (topic_ids IS NULL OR ISJSON(topic_ids) = 1),
+        CONSTRAINT CK_assessment_topic_names_json CHECK
+            (topic_names IS NULL OR ISJSON(topic_names) = 1),
         CONSTRAINT CK_assessment_max_marks CHECK (max_marks > 0),
         CONSTRAINT FK_assessment_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
         CONSTRAINT FK_assessment_academic_year_scope FOREIGN KEY (school_id, academic_year_id)

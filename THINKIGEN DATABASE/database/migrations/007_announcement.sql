@@ -31,6 +31,8 @@ BEGIN
         title              NVARCHAR(200)   NOT NULL,
         description        NVARCHAR(MAX)   NULL,
         target_audience    NVARCHAR(100)   NOT NULL CONSTRAINT DF_announcement_target_audience DEFAULT (N'ALL'),
+        venue              NVARCHAR(200)   NULL,
+        priority_level     NVARCHAR(20)    NOT NULL CONSTRAINT DF_announcement_priority_level DEFAULT (N'MEDIUM'),
         registration_url   NVARCHAR(2048)  NULL,
         start_date         DATE            NULL,
         end_date           DATE            NULL,
@@ -44,6 +46,8 @@ BEGIN
         CONSTRAINT PK_announcement PRIMARY KEY CLUSTERED (announcement_id),
         CONSTRAINT CK_announcement_type CHECK
             (announcement_type IN (N'EVENT', N'ACADEMIC', N'NOTICE')),
+        CONSTRAINT CK_announcement_priority_level CHECK
+            (priority_level IN (N'LOW', N'MEDIUM', N'HIGH', N'URGENT')),
         CONSTRAINT CK_announcement_sub_category CHECK
             (
                 (announcement_type = N'ACADEMIC' AND sub_category IN (N'EXAMS', N'SYLLABUS', N'TIMETABLE'))
@@ -77,6 +81,16 @@ BEGIN
     BEGIN
         ALTER TABLE management_schema.announcement
             ADD sub_category NVARCHAR(50) NOT NULL CONSTRAINT DF_announcement_sub_category DEFAULT (N'STUDENT_INSTRUCTIONS');
+    END;
+    IF COL_LENGTH(N'management_schema.announcement', N'venue') IS NULL
+    BEGIN
+        ALTER TABLE management_schema.announcement
+            ADD venue NVARCHAR(200) NULL;
+    END;
+    IF COL_LENGTH(N'management_schema.announcement', N'priority_level') IS NULL
+    BEGIN
+        ALTER TABLE management_schema.announcement
+            ADD priority_level NVARCHAR(20) NOT NULL CONSTRAINT DF_announcement_priority_level DEFAULT (N'MEDIUM');
     END;
     IF COL_LENGTH(N'management_schema.announcement', N'registration_url') IS NULL
     BEGIN
@@ -253,6 +267,45 @@ IF NOT EXISTS (
 BEGIN
     CREATE NONCLUSTERED INDEX IX_announcement_type_sub_category
         ON management_schema.announcement (branch_id, announcement_type, sub_category, publish_at)
+        WHERE is_active = 1;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_announcement_branch_venue'
+      AND object_id = OBJECT_ID(N'management_schema.announcement')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_announcement_branch_venue
+        ON management_schema.announcement (branch_id, venue, start_date)
+        WHERE venue IS NOT NULL AND is_active = 1;
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.announcement', N'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.check_constraints
+        WHERE name = N'CK_announcement_priority_level'
+          AND parent_object_id = OBJECT_ID(N'management_schema.announcement')
+    )
+    BEGIN
+        ALTER TABLE management_schema.announcement
+            ADD CONSTRAINT CK_announcement_priority_level
+            CHECK (priority_level IN (N'LOW', N'MEDIUM', N'HIGH', N'URGENT'));
+    END;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_announcement_branch_priority_publish'
+      AND object_id = OBJECT_ID(N'management_schema.announcement')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_announcement_branch_priority_publish
+        ON management_schema.announcement (school_id, branch_id, priority_level, publish_at)
         WHERE is_active = 1;
 END;
 GO

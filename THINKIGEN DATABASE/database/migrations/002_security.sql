@@ -33,6 +33,9 @@ BEGIN
         failed_login_count     INT             NOT NULL CONSTRAINT DF_users_failed_login DEFAULT (0),
         locked_until           DATETIME2(0)    NULL,
         last_login_at          DATETIME2(0)    NULL,
+        registration_step      NVARCHAR(30)    NOT NULL CONSTRAINT DF_users_registration_step DEFAULT (N'APPLIED'),
+        registration_status    NVARCHAR(30)    NOT NULL CONSTRAINT DF_users_registration_status DEFAULT (N'IN_PROGRESS'),
+        registration_completed_at DATETIME2(0) NULL,
         created_at             DATETIME2(0)    NOT NULL CONSTRAINT DF_users_created_at DEFAULT (SYSUTCDATETIME()),
         created_by             BIGINT          NULL,
         updated_at             DATETIME2(0)    NOT NULL CONSTRAINT DF_users_updated_at DEFAULT (SYSUTCDATETIME()),
@@ -40,7 +43,9 @@ BEGIN
         row_version            ROWVERSION      NOT NULL,
         CONSTRAINT PK_users PRIMARY KEY CLUSTERED (user_id),
         CONSTRAINT UQ_users_email_address UNIQUE NONCLUSTERED (email_address),
-        CONSTRAINT CK_users_failed_login CHECK (failed_login_count >= 0)
+        CONSTRAINT CK_users_failed_login CHECK (failed_login_count >= 0),
+        CONSTRAINT CK_users_registration_step CHECK (registration_step IN (N'APPLIED', N'DOCUMENT_VERIFICATION', N'ENROLLED')),
+        CONSTRAINT CK_users_registration_status CHECK (registration_status IN (N'IN_PROGRESS', N'COMPLETED', N'REJECTED', N'CANCELLED'))
     );
 END;
 GO
@@ -52,6 +57,63 @@ IF NOT EXISTS (
 BEGIN
     CREATE NONCLUSTERED INDEX IX_users_user_type_active
         ON security_schema.users (user_type, is_active);
+END;
+GO
+
+IF OBJECT_ID(N'security_schema.users', N'U') IS NOT NULL
+BEGIN
+    IF COL_LENGTH(N'security_schema.users', N'registration_step') IS NULL
+    BEGIN
+        ALTER TABLE security_schema.users
+            ADD registration_step NVARCHAR(30) NOT NULL 
+                CONSTRAINT DF_users_registration_step DEFAULT (N'APPLIED') WITH VALUES;
+    END;
+
+    IF COL_LENGTH(N'security_schema.users', N'registration_status') IS NULL
+    BEGIN
+        ALTER TABLE security_schema.users
+            ADD registration_status NVARCHAR(30) NOT NULL 
+                CONSTRAINT DF_users_registration_status DEFAULT (N'IN_PROGRESS') WITH VALUES;
+    END;
+
+    IF COL_LENGTH(N'security_schema.users', N'registration_completed_at') IS NULL
+    BEGIN
+        ALTER TABLE security_schema.users
+            ADD registration_completed_at DATETIME2(0) NULL;
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.check_constraints 
+        WHERE name = N'CK_users_registration_step' 
+          AND parent_object_id = OBJECT_ID(N'security_schema.users')
+    )
+    BEGIN
+        ALTER TABLE security_schema.users WITH CHECK
+            ADD CONSTRAINT CK_users_registration_step 
+            CHECK (registration_step IN (N'APPLIED', N'DOCUMENT_VERIFICATION', N'ENROLLED'));
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.check_constraints 
+        WHERE name = N'CK_users_registration_status' 
+          AND parent_object_id = OBJECT_ID(N'security_schema.users')
+    )
+    BEGIN
+        ALTER TABLE security_schema.users WITH CHECK
+            ADD CONSTRAINT CK_users_registration_status 
+            CHECK (registration_status IN (N'IN_PROGRESS', N'COMPLETED', N'REJECTED', N'CANCELLED'));
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.indexes 
+        WHERE name = N'IX_users_registration' 
+          AND object_id = OBJECT_ID(N'security_schema.users')
+    )
+    BEGIN
+        CREATE NONCLUSTERED INDEX IX_users_registration
+            ON security_schema.users (registration_status, registration_step)
+            INCLUDE (user_id, email_address, user_type, registration_completed_at);
+    END;
 END;
 GO
 

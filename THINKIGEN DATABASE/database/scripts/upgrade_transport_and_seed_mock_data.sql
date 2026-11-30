@@ -695,15 +695,15 @@ BEGIN TRY
         INSERT INTO security_schema.users
             (user_id, email_address, user_type, is_active, password_hash, password_plain_dev, password_set_at, failed_login_count, locked_until, last_login_at)
         VALUES
-            (6,  N'mgt_1206@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
-            (7,  N'mgt_1207@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
-            (8,  N'mgt_1208@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
-            (9,  N'mgt_1209@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
-            (10, N'mgt_1210@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
-            (11, N'mgt_1211@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
-            (12, N'mgt_1212@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
-            (13, N'mgt_1213@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
-            (14, N'mgt_1214@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL);
+            (6,  N'trn_1206@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
+            (7,  N'trn_1207@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
+            (8,  N'trn_1208@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
+            (9,  N'trn_1209@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
+            (10, N'trn_1210@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
+            (11, N'trn_1211@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
+            (12, N'trn_1212@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
+            (13, N'trn_1213@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
+            (14, N'trn_1214@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL);
         SET IDENTITY_INSERT security_schema.users OFF;
     END;
 

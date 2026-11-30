@@ -35,5 +35,7 @@
 :r .\023_cultural_participation.sql
 :r .\024_teacher_designation.sql
 :r .\025_sports_and_grievance_department.sql
+:r .\026_teacher_leave_and_grievance.sql
+:r .\027_teacher_attendance.sql
 :r ..\seeds\001_dev_seed.sql
 :r ..\tests\001_schema_integrity.sql

@@ -98,6 +98,10 @@ CREATE TABLE library_schema.library_book
     category               NVARCHAR(100)   NOT NULL,
     language               NVARCHAR(50)    NOT NULL,
     edition                NVARCHAR(50)    NULL,
+    isbn                   NVARCHAR(20)    NULL,
+    publisher              NVARCHAR(150)   NULL,
+    publication_year       INT             NULL,
+    location               NVARCHAR(100)   NULL,
     description            NVARCHAR(MAX)   NULL,
     total_copies           INT             NOT NULL CONSTRAINT DF_library_book_total_copies DEFAULT (0),
     available_copies       INT             NOT NULL CONSTRAINT DF_library_book_available_copies DEFAULT (0),
@@ -121,6 +125,8 @@ CREATE TABLE library_schema.library_book
     CONSTRAINT CK_library_book_total_copies CHECK (total_copies >= 0),
     CONSTRAINT CK_library_book_available_copies CHECK (available_copies >= 0),
     CONSTRAINT CK_library_book_available_lte_total CHECK (available_copies <= total_copies),
+    CONSTRAINT CK_library_book_publication_year CHECK
+        (publication_year IS NULL OR (publication_year >= 1500 AND publication_year <= YEAR(SYSUTCDATETIME()) + 1)),
 
     -- Foreign Keys
     CONSTRAINT FK_library_book_school FOREIGN KEY (school_id)
@@ -134,10 +140,87 @@ CREATE TABLE library_schema.library_book
 );
 GO
 
+IF OBJECT_ID(N'library_schema.library_book', N'U') IS NOT NULL
+BEGIN
+    SET XACT_ABORT ON;
+
+    IF COL_LENGTH(N'library_schema.library_book', N'isbn') IS NULL
+    BEGIN
+        ALTER TABLE library_schema.library_book
+            ADD isbn NVARCHAR(20) NULL;
+    END;
+
+    IF COL_LENGTH(N'library_schema.library_book', N'publisher') IS NULL
+    BEGIN
+        ALTER TABLE library_schema.library_book
+            ADD publisher NVARCHAR(150) NULL;
+    END;
+
+    IF COL_LENGTH(N'library_schema.library_book', N'publication_year') IS NULL
+    BEGIN
+        ALTER TABLE library_schema.library_book
+            ADD publication_year INT NULL;
+    END;
+
+    IF COL_LENGTH(N'library_schema.library_book', N'location') IS NULL
+    BEGIN
+        ALTER TABLE library_schema.library_book
+            ADD location NVARCHAR(100) NULL;
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.check_constraints
+        WHERE name = N'CK_library_book_publication_year'
+          AND parent_object_id = OBJECT_ID(N'library_schema.library_book')
+    )
+    BEGIN
+        ALTER TABLE library_schema.library_book
+            WITH CHECK ADD CONSTRAINT CK_library_book_publication_year
+            CHECK (publication_year IS NULL OR (publication_year >= 1500 AND publication_year <= YEAR(SYSUTCDATETIME()) + 1));
+    END;
+END;
+GO
+
 -- Catalog search & browse index
 CREATE NONCLUSTERED INDEX IX_library_book_branch_search
     ON library_schema.library_book (school_id, branch_id, subject, category, language, is_active)
     INCLUDE (title, author, total_copies, available_copies);
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_library_book_isbn'
+      AND object_id = OBJECT_ID(N'library_schema.library_book')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_library_book_isbn
+        ON library_schema.library_book (isbn)
+        WHERE isbn IS NOT NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_library_book_location'
+      AND object_id = OBJECT_ID(N'library_schema.library_book')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_library_book_location
+        ON library_schema.library_book (school_id, branch_id, location)
+        WHERE location IS NOT NULL AND is_active = 1;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_library_book_publisher_year'
+      AND object_id = OBJECT_ID(N'library_schema.library_book')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_library_book_publisher_year
+        ON library_schema.library_book (publisher, publication_year)
+        WHERE is_active = 1;
+END;
 GO
 
 /* -------------------------------------------------------------------------- */

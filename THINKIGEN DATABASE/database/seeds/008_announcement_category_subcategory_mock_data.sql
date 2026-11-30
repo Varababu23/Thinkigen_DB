@@ -750,6 +750,66 @@ BEGIN TRY
     DECLARE @InsertedCount INT = @@ROWCOUNT;
     PRINT CONCAT(N'Successfully processed announcements. New rows inserted: ', @InsertedCount);
 
+    -- Backfill realistic venues if column exists
+    IF COL_LENGTH(N'management_schema.announcement', N'venue') IS NOT NULL
+    BEGIN
+        UPDATE management_schema.announcement
+        SET venue = CASE
+            -- Cultural & Arts Events
+            WHEN sub_category = N'CULTURAL' AND title LIKE N'%Assembly%' THEN N'Central Campus Main Grounds & Auditorium'
+            WHEN sub_category = N'CULTURAL' AND title LIKE N'%Science%' THEN N'North Campus STEM Pavilion & Labs'
+            WHEN sub_category = N'CULTURAL' AND title LIKE N'%Dance%' THEN N'Main Auditorium & Cultural Stage'
+            WHEN sub_category = N'CULTURAL' AND title LIKE N'%Music%' THEN N'Performing Arts Studio & Auditorium'
+            WHEN sub_category = N'CULTURAL' AND title LIKE N'%Art%' THEN N'Fine Arts Gallery, 2nd Floor'
+            WHEN sub_category = N'CULTURAL' AND title LIKE N'%Theatre%' THEN N'Open Air Amphitheatre'
+            WHEN sub_category = N'CULTURAL' THEN N'Main Auditorium'
+
+            -- Sports Events
+            WHEN sub_category = N'SPORTS' AND title LIKE N'%Cricket%' THEN N'School Sports Field - Cricket Oval'
+            WHEN sub_category = N'SPORTS' AND title LIKE N'%Athletics%' THEN N'Central Campus Athletic Track'
+            WHEN sub_category = N'SPORTS' AND title LIKE N'%Kabaddi%' THEN N'North Campus Sports Complex'
+            WHEN sub_category = N'SPORTS' AND title LIKE N'%Basketball%' THEN N'Outdoor Sports Courts 1 & 2'
+            WHEN sub_category = N'SPORTS' THEN N'School Sports Ground'
+
+            -- Alumni Events
+            WHEN sub_category = N'ALUMNI_EVENTS' AND title LIKE N'%Homecoming%' THEN N'Grand Alumni Banquet Hall'
+            WHEN sub_category = N'ALUMNI_EVENTS' AND title LIKE N'%Mentorship%' THEN N'Central Library Audio-Visual Hall'
+            WHEN sub_category = N'ALUMNI_EVENTS' AND title LIKE N'%Reunion%' THEN N'Campus Convention Center'
+            WHEN sub_category = N'ALUMNI_EVENTS' THEN N'Alumni Center Seminar Room'
+
+            -- Academic Notices with physical room requirements
+            WHEN sub_category = N'EXAMS' THEN N'Assigned Examination Halls'
+            WHEN sub_category = N'STUDENT_INSTRUCTIONS' AND title LIKE N'%Parent%' THEN N'Classrooms (Rooms 101-210)'
+            
+            ELSE NULL
+        END
+        WHERE venue IS NULL;
+        PRINT N'Populated realistic venues for announcements.';
+    END;
+
+    -- Backfill realistic priority levels if column exists
+    IF COL_LENGTH(N'management_schema.announcement', N'priority_level') IS NOT NULL
+    BEGIN
+        UPDATE management_schema.announcement
+        SET priority_level = CASE
+            WHEN sub_category = N'EXAMS' THEN N'HIGH'
+            WHEN sub_category = N'TIMETABLE' THEN N'HIGH'
+            WHEN sub_category = N'STUDENT_INSTRUCTIONS' AND title LIKE N'%Parent%' THEN N'HIGH'
+            WHEN sub_category = N'STUDENT_INSTRUCTIONS' AND title LIKE N'%Fee%' THEN N'HIGH'
+            WHEN sub_category = N'STUDENT_INSTRUCTIONS' AND title LIKE N'%Safety%' THEN N'URGENT'
+            WHEN sub_category = N'SYLLABUS' THEN N'MEDIUM'
+            WHEN sub_category = N'SPORTS' THEN N'MEDIUM'
+            WHEN sub_category = N'ALUMNI_EVENTS' AND title LIKE N'%Homecoming%' THEN N'HIGH'
+            WHEN sub_category = N'ALUMNI_EVENTS' THEN N'MEDIUM'
+            WHEN sub_category = N'CULTURAL' AND title LIKE N'%Assembly%' THEN N'MEDIUM'
+            WHEN sub_category = N'CULTURAL' AND title LIKE N'%Science%' THEN N'MEDIUM'
+            WHEN sub_category = N'CULTURAL' THEN N'LOW'
+            WHEN sub_category = N'OTHER' THEN N'LOW'
+            ELSE N'MEDIUM'
+        END;
+        PRINT N'Populated realistic priority levels for announcements.';
+    END;
+
     -- =========================================================================
     -- 4. VERIFICATION BREAKDOWN BY CATEGORY & SUB-CATEGORY (SSMS OUTPUT)
     -- =========================================================================

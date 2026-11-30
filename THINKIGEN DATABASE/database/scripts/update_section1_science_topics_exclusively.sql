@@ -63,7 +63,7 @@ BEGIN TRY
         )
         UPDATE tp
         SET tp.subject_id = 3,
-            tp.period_name = N'Period 7 (Science)',
+            tp.period_name = N'Science',
             tp.activity_name = N'Science Laboratory & Practice',
             tp.updated_at = SYSUTCDATETIME()
         FROM management_schema.timetable_period tp

@@ -217,6 +217,10 @@ IF COL_LENGTH(N'teachers_schema.teacher', N'designation') IS NULL
     INSERT INTO #schema_test_failures (test_name, detail)
     VALUES (N'teacher_designation_exists', N'designation column missing from teachers_schema.teacher');
 
+IF OBJECT_ID(N'student_schema.student_medical', N'U') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'student_medical_table', N'student_schema.student_medical table missing');
+
 IF EXISTS (
     SELECT 1
     FROM sys.columns
@@ -236,6 +240,214 @@ IF EXISTS (
 )
     INSERT INTO #schema_test_failures (test_name, detail)
     VALUES (N'teacher_designation_match', N'teacher designation must match <subject_name> Teacher');
+
+IF COL_LENGTH(N'teachers_schema.teacher_subject_assignment', N'effective_from') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'tsa_effective_from_exists', N'effective_from column missing from teachers_schema.teacher_subject_assignment');
+
+IF EXISTS (
+    SELECT 1 FROM sys.columns
+    WHERE object_id = OBJECT_ID(N'teachers_schema.teacher_subject_assignment')
+      AND name = N'effective_from'
+      AND is_nullable = 1
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'tsa_effective_from_not_null', N'effective_from must be NOT NULL');
+
+IF COL_LENGTH(N'teachers_schema.teacher_subject_assignment', N'effective_to') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'tsa_effective_to_exists', N'effective_to column missing from teachers_schema.teacher_subject_assignment');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.check_constraints
+    WHERE name = N'CK_teacher_subject_assignment_dates'
+      AND parent_object_id = OBJECT_ID(N'teachers_schema.teacher_subject_assignment')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'tsa_dates_check_constraint', N'CK_teacher_subject_assignment_dates constraint missing');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'UX_teacher_subject_assignment_active_scope'
+      AND object_id = OBJECT_ID(N'teachers_schema.teacher_subject_assignment')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'tsa_active_scope_index', N'UX_teacher_subject_assignment_active_scope filtered index missing');
+
+IF COL_LENGTH(N'management_schema.section', N'room_number') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'section_room_number_exists', N'room_number column missing from management_schema.section');
+
+IF COL_LENGTH(N'management_schema.section', N'capacity') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'section_capacity_exists', N'capacity column missing from management_schema.section');
+
+IF EXISTS (
+    SELECT 1 FROM sys.columns
+    WHERE object_id = OBJECT_ID(N'management_schema.section')
+      AND name = N'capacity'
+      AND is_nullable = 1
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'section_capacity_not_null', N'capacity on management_schema.section must be NOT NULL');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.check_constraints
+    WHERE name = N'CK_section_capacity'
+      AND parent_object_id = OBJECT_ID(N'management_schema.section')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'section_capacity_check', N'CK_section_capacity constraint missing');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_section_room_number'
+      AND object_id = OBJECT_ID(N'management_schema.section')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'section_room_number_index', N'IX_section_room_number index missing');
+
+IF EXISTS (
+    SELECT 1 FROM management_schema.section
+    WHERE capacity <= 0 OR capacity > 150
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'section_capacity_valid', N'management_schema.section contains rows with invalid capacity');
+
+IF COL_LENGTH(N'management_schema.exam', N'current_stage') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'exam_current_stage_exists', N'current_stage column missing from management_schema.exam');
+
+IF EXISTS (
+    SELECT 1 FROM sys.columns
+    WHERE object_id = OBJECT_ID(N'management_schema.exam')
+      AND name = N'current_stage'
+      AND is_nullable = 1
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'exam_current_stage_not_null', N'current_stage on management_schema.exam must be NOT NULL');
+
+IF COL_LENGTH(N'management_schema.exam', N'stage_updated_at') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'exam_stage_updated_at_exists', N'stage_updated_at column missing from management_schema.exam');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.check_constraints
+    WHERE name = N'CK_exam_current_stage'
+      AND parent_object_id = OBJECT_ID(N'management_schema.exam')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'exam_current_stage_check', N'CK_exam_current_stage constraint missing');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_exam_academic_stage'
+      AND object_id = OBJECT_ID(N'management_schema.exam')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'exam_stage_index', N'IX_exam_academic_stage index missing');
+
+IF OBJECT_ID(N'management_schema.vw_exam_stage_details', N'V') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'exam_stage_details_view', N'management_schema.vw_exam_stage_details view missing');
+
+IF EXISTS (
+    SELECT 1 FROM management_schema.exam
+    WHERE current_stage NOT IN (
+        N'CREATE_AND_CONFIGURE',
+        N'SCHEDULE_AND_ANNOUNCE',
+        N'EVALUATION',
+        N'PUBLISHED_RESULTS'
+    )
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'exam_current_stage_valid', N'management_schema.exam contains rows with invalid current_stage');
+
+IF COL_LENGTH(N'library_schema.library_book', N'isbn') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'library_book_isbn_exists', N'isbn column missing from library_schema.library_book');
+
+IF COL_LENGTH(N'library_schema.library_book', N'publisher') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'library_book_publisher_exists', N'publisher column missing from library_schema.library_book');
+
+IF COL_LENGTH(N'library_schema.library_book', N'publication_year') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'library_book_pub_year_exists', N'publication_year column missing from library_schema.library_book');
+
+IF COL_LENGTH(N'library_schema.library_book', N'location') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'library_book_location_exists', N'location column missing from library_schema.library_book');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.check_constraints
+    WHERE name = N'CK_library_book_publication_year'
+      AND parent_object_id = OBJECT_ID(N'library_schema.library_book')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'library_book_pub_year_check', N'CK_library_book_publication_year constraint missing');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_library_book_isbn'
+      AND object_id = OBJECT_ID(N'library_schema.library_book')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'library_book_isbn_index', N'IX_library_book_isbn index missing');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_library_book_location'
+      AND object_id = OBJECT_ID(N'library_schema.library_book')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'library_book_location_index', N'IX_library_book_location index missing');
+
+IF EXISTS (
+    SELECT 1 FROM library_schema.library_book
+    WHERE publication_year < 1500 OR publication_year > YEAR(SYSUTCDATETIME()) + 1
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'library_book_pub_year_valid', N'library_schema.library_book contains rows with invalid publication_year');
+
+IF COL_LENGTH(N'management_schema.announcement', N'venue') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'announcement_venue_exists', N'venue column missing from management_schema.announcement');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_announcement_branch_venue'
+      AND object_id = OBJECT_ID(N'management_schema.announcement')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'announcement_venue_index', N'IX_announcement_branch_venue index missing');
+
+IF COL_LENGTH(N'management_schema.announcement', N'priority_level') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'announcement_priority_exists', N'priority_level column missing from management_schema.announcement');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.check_constraints
+    WHERE name = N'CK_announcement_priority_level'
+      AND parent_object_id = OBJECT_ID(N'management_schema.announcement')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'announcement_priority_check', N'CK_announcement_priority_level constraint missing');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_announcement_branch_priority_publish'
+      AND object_id = OBJECT_ID(N'management_schema.announcement')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'announcement_priority_index', N'IX_announcement_branch_priority_publish index missing');
+
+IF EXISTS (
+    SELECT 1 FROM management_schema.announcement
+    WHERE priority_level NOT IN (N'LOW', N'MEDIUM', N'HIGH', N'URGENT')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'announcement_priority_valid', N'management_schema.announcement contains rows with invalid priority_level');
 
 IF EXISTS (SELECT 1 FROM #schema_test_failures)
 BEGIN

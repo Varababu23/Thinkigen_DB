@@ -21,6 +21,7 @@ Subject name and code are **not duplicated** on this table.
 | school_id | BIGINT | NO | School FK |
 | branch_id | BIGINT | NO | Branch FK |
 | subject_id | BIGINT | YES | Optional FK → subject master |
+| subject_department_id | BIGINT | YES | Optional FK → management_schema.subject_department.department_id |
 | designation | VARCHAR(100) | NO | `<subject_name> Teacher` (mapped from subject master) |
 | employee_code | NVARCHAR(50) | NO | Unique per school |
 | status | NVARCHAR(20) | NO | ACTIVE / INACTIVE / ON_LEAVE |
@@ -32,5 +33,6 @@ Subject name and code are **not duplicated** on this table.
 
 ## Related tables
 
+- `management_schema.subject_department` — branch subject department affiliation and HOD leadership
 - `teachers_schema.teacher_subject_assignment` — section-level teaching scope
 - `teachers_schema.assessment` — assessments and graded tests (separate from teacher master)

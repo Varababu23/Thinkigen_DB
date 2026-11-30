@@ -704,6 +704,64 @@
         }
     ];
 
+    // Topic to Lesson Plan, Timetable Period, and Teacher mapping (1:1 with lesson_plan_documents & timetable)
+    const topicLessonPlanMap = {
+        // Subject 1: English (Teacher 1)
+        "eng_topic_001": { lp: 1, tp: 1, teacher: 1, period: 1 },
+        "eng_topic_002": { lp: 10, tp: 10, teacher: 1, period: 10 },
+        "eng_topic_003": { lp: 11, tp: 11, teacher: 1, period: 1 },
+        "eng_topic_004": { lp: 20, tp: 20, teacher: 1, period: 10 },
+        "eng_topic_005": { lp: 21, tp: 21, teacher: 1, period: 1 },
+        "eng_topic_006": { lp: 31, tp: 31, teacher: 1, period: 1 },
+        "eng_topic_007": { lp: 40, tp: 40, teacher: 1, period: 10 },
+        "eng_topic_008": { lp: 41, tp: 41, teacher: 1, period: 1 },
+        "eng_topic_009": { lp: 50, tp: 50, teacher: 1, period: 10 },
+
+        // Subject 2: Mathematics (Teacher 8)
+        "mat_topic_001": { lp: 2, tp: 2, teacher: 8, period: 2 },
+        "mat_topic_002": { lp: 12, tp: 12, teacher: 8, period: 2 },
+        "mat_topic_003": { lp: 22, tp: 22, teacher: 8, period: 2 },
+        "mat_topic_004": { lp: 32, tp: 32, teacher: 8, period: 2 },
+        "mat_topic_005": { lp: 42, tp: 42, teacher: 8, period: 2 },
+        "mat_topic_006": { lp: 52, tp: 52, teacher: 8, period: 2 },
+        "mat_topic_007": { lp: 62, tp: 62, teacher: 8, period: 2 },
+        "mat_topic_008": { lp: 72, tp: 72, teacher: 8, period: 2 },
+        "mat_topic_009": { lp: 82, tp: 82, teacher: 8, period: 2 },
+
+        // Subject 4: Social Science (Teacher 22)
+        "sst_topic_001": { lp: 5, tp: 5, teacher: 22, period: 5 },
+        "sst_topic_002": { lp: 15, tp: 15, teacher: 22, period: 5 },
+        "sst_topic_003": { lp: 25, tp: 25, teacher: 22, period: 5 },
+        "sst_topic_004": { lp: 35, tp: 35, teacher: 22, period: 5 },
+        "sst_topic_005": { lp: 45, tp: 45, teacher: 22, period: 5 },
+        "sst_topic_006": { lp: 55, tp: 55, teacher: 22, period: 5 },
+        "sst_topic_007": { lp: 65, tp: 65, teacher: 22, period: 5 },
+        "sst_topic_008": { lp: 75, tp: 75, teacher: 22, period: 5 },
+        "sst_topic_009": { lp: 85, tp: 85, teacher: 22, period: 5 },
+
+        // Subject 5: Computer Science (Teacher 29)
+        "csc_topic_001": { lp: 7, tp: 7, teacher: 29, period: 7 },
+        "csc_topic_002": { lp: 17, tp: 17, teacher: 29, period: 7 },
+        "csc_topic_003": { lp: 27, tp: 27, teacher: 29, period: 7 },
+        "csc_topic_004": { lp: 37, tp: 37, teacher: 29, period: 7 },
+        "csc_topic_005": { lp: 47, tp: 47, teacher: 29, period: 7 },
+        "csc_topic_006": { lp: 57, tp: 57, teacher: 29, period: 7 },
+        "csc_topic_007": { lp: 67, tp: 67, teacher: 29, period: 7 },
+        "csc_topic_008": { lp: 77, tp: 77, teacher: 29, period: 7 },
+        "csc_topic_009": { lp: 87, tp: 87, teacher: 29, period: 7 },
+
+        // Subject 6: Physical Education (Teacher 35)
+        "pe_topic_001": { lp: 8, tp: 8, teacher: 35, period: 8 },
+        "pe_topic_002": { lp: 18, tp: 18, teacher: 35, period: 8 },
+        "pe_topic_003": { lp: 28, tp: 28, teacher: 35, period: 8 },
+        "pe_topic_004": { lp: 38, tp: 38, teacher: 35, period: 8 },
+        "pe_topic_005": { lp: 48, tp: 48, teacher: 35, period: 8 },
+        "pe_topic_006": { lp: 58, tp: 58, teacher: 35, period: 8 },
+        "pe_topic_007": { lp: 68, tp: 68, teacher: 35, period: 8 },
+        "pe_topic_008": { lp: 78, tp: 78, teacher: 35, period: 8 },
+        "pe_topic_009": { lp: 88, tp: 88, teacher: 35, period: 8 }
+    };
+
     // 4. Assemble documents array adhering strictly to $jsonSchema validator
     const documents = [];
 
@@ -716,10 +774,11 @@
                 const paddedTop = String(topNum).padStart(2, "0");
 
                 const s3Prefix = `schools/1/branches/1/academic_years/1/classes/1/sections/1/subjects/${sub.subject_id}/chapters/${ch.chapter_id}/topics/${top.topic_id}`;
+                const lpMeta = topicLessonPlanMap[top.topic_id] || { lp: 1, tp: 1, teacher: 1, period: 1 };
 
                 // -------------------------------------------------------------
                 // RESOURCE 1: VIDEO + TEACHER
-                // Satisfies anyOf[0]: VIDEO + TEACHER (requires description, duration_seconds, storage_reference)
+                // Satisfies anyOf[0]: VIDEO + TEACHER (requires description, duration_seconds, storage_reference, teacher_id, lesson_plan_id, timetable_period_id, period_number)
                 // -------------------------------------------------------------
                 const videoResourceId = `lr_${sub.subject_code}_ch${paddedCh}_top${paddedTop}_vid_01`;
                 documents.push({
@@ -752,13 +811,17 @@
                     status: "PUBLISHED",
                     created_at: now,
                     updated_at: now,
-                    created_by: adminUserId,
-                    updated_by: adminUserId
+                    created_by: NumberInt(lpMeta.teacher),
+                    updated_by: NumberInt(lpMeta.teacher),
+                    lesson_plan_id: NumberInt(lpMeta.lp),
+                    timetable_period_id: NumberInt(lpMeta.tp),
+                    teacher_id: NumberInt(lpMeta.teacher),
+                    period_number: NumberInt(lpMeta.period)
                 });
 
                 // -------------------------------------------------------------
                 // RESOURCE 2: NOTE + TEACHER
-                // Satisfies anyOf[1]: NOTE + TEACHER (requires storage_reference)
+                // Satisfies anyOf[1]: NOTE + TEACHER (requires storage_reference, teacher_id, lesson_plan_id, timetable_period_id, period_number)
                 // Satisfies index: uq_learning_resource_current_teacher_note (unique per topic)
                 // -------------------------------------------------------------
                 const teacherNoteResourceId = `lr_${sub.subject_code}_ch${paddedCh}_top${paddedTop}_note_teacher`;
@@ -792,8 +855,12 @@
                     status: "PUBLISHED",
                     created_at: now,
                     updated_at: now,
-                    created_by: adminUserId,
-                    updated_by: adminUserId
+                    created_by: NumberInt(lpMeta.teacher),
+                    updated_by: NumberInt(lpMeta.teacher),
+                    lesson_plan_id: NumberInt(lpMeta.lp),
+                    timetable_period_id: NumberInt(lpMeta.tp),
+                    teacher_id: NumberInt(lpMeta.teacher),
+                    period_number: NumberInt(lpMeta.period)
                 });
 
                 // -------------------------------------------------------------
@@ -833,7 +900,11 @@
                     created_at: now,
                     updated_at: now,
                     created_by: NumberInt(1), // System/Compass bot user ID
-                    updated_by: NumberInt(1)
+                    updated_by: NumberInt(1),
+                    lesson_plan_id: NumberInt(lpMeta.lp),
+                    timetable_period_id: NumberInt(lpMeta.tp),
+                    teacher_id: null,
+                    period_number: NumberInt(lpMeta.period)
                 });
             });
         });

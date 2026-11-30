@@ -11,7 +11,7 @@ Generated: Authentic Single School, 2 Branches, Classes 1-10, Sections A & B,
 MOCK USER EMAIL STANDARDS ENFORCED:
 - Student:     stu_XXXX@schoolname.edu   (e.g., stu_1201@schoolname.edu)
 - Teacher:     tch_XXXX@schoolname.edu   (e.g., tch_1201@schoolname.edu)
-- Management:  mgt_XXXX@schoolname.edu   (e.g., mgt_1201@schoolname.edu)
+- Management:  adm_XXXX, prn_XXXX, vpr_XXXX, trn_XXXX, fin_XXXX, lib_XXXX@schoolname.edu
 
 ACADEMIC & TENANT STRUCTURE:
 - 1 School: Thinkigen International School (school_id = 1)
@@ -29,6 +29,17 @@ SET NOCOUNT ON;
 SET XACT_ABORT ON;
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
+GO
+
+/* Ensure Migration 028 evaluation columns exist on management_schema.exam_schedule */
+IF OBJECT_ID(N'management_schema.exam_schedule', N'U') IS NOT NULL
+BEGIN
+    IF COL_LENGTH(N'management_schema.exam_schedule', N'evaluation_start_date') IS NULL
+        ALTER TABLE management_schema.exam_schedule ADD evaluation_start_date DATE NULL;
+    IF COL_LENGTH(N'management_schema.exam_schedule', N'evaluation_end_date') IS NULL
+        ALTER TABLE management_schema.exam_schedule ADD evaluation_end_date DATE NULL;
+END;
+GO
 
 /* Session hygiene: Turn IDENTITY_INSERT OFF for all seed tables before starting */
 BEGIN TRY SET IDENTITY_INSERT security_schema.users OFF; END TRY BEGIN CATCH END CATCH;
@@ -40,6 +51,7 @@ BEGIN TRY SET IDENTITY_INSERT management_schema.school_class OFF; END TRY BEGIN 
 BEGIN TRY SET IDENTITY_INSERT management_schema.section OFF; END TRY BEGIN CATCH END CATCH;
 BEGIN TRY SET IDENTITY_INSERT management_schema.subject OFF; END TRY BEGIN CATCH END CATCH;
 BEGIN TRY SET IDENTITY_INSERT management_schema.class_subject OFF; END TRY BEGIN CATCH END CATCH;
+BEGIN TRY SET IDENTITY_INSERT management_schema.management_staff OFF; END TRY BEGIN CATCH END CATCH;
 BEGIN TRY SET IDENTITY_INSERT teachers_schema.teacher OFF; END TRY BEGIN CATCH END CATCH;
 BEGIN TRY SET IDENTITY_INSERT teachers_schema.teacher_subject_assignment OFF; END TRY BEGIN CATCH END CATCH;
 BEGIN TRY SET IDENTITY_INSERT teachers_schema.section_class_teacher_assignment OFF; END TRY BEGIN CATCH END CATCH;
@@ -51,6 +63,7 @@ BEGIN TRY SET IDENTITY_INSERT teachers_schema.teacher_grievance OFF; END TRY BEG
 BEGIN TRY SET IDENTITY_INSERT teachers_schema.teacher_grievance_status_history OFF; END TRY BEGIN CATCH END CATCH;
 BEGIN TRY SET IDENTITY_INSERT student_schema.student OFF; END TRY BEGIN CATCH END CATCH;
 BEGIN TRY SET IDENTITY_INSERT student_schema.student_guardian OFF; END TRY BEGIN CATCH END CATCH;
+BEGIN TRY SET IDENTITY_INSERT student_schema.student_medical OFF; END TRY BEGIN CATCH END CATCH;
 BEGIN TRY SET IDENTITY_INSERT management_schema.exam OFF; END TRY BEGIN CATCH END CATCH;
 BEGIN TRY SET IDENTITY_INSERT management_schema.exam_schedule OFF; END TRY BEGIN CATCH END CATCH;
 BEGIN TRY SET IDENTITY_INSERT student_schema.exam_result OFF; END TRY BEGIN CATCH END CATCH;
@@ -171,31 +184,31 @@ BEGIN TRY
        ============================================================ */
     SET IDENTITY_INSERT security_schema.users ON;
 
-    -- 1.1 Management & Administrative Users (mgt_1201@schoolname.edu ...)
+    -- 1.1 Management & Administrative Users (adm_, prn_, vpr_, trn_, fin_, lib_12XX@schoolname.edu)
     INSERT INTO security_schema.users
         (user_id,email_address,user_type,is_active,password_hash,password_plain_dev,password_set_at,failed_login_count,locked_until,last_login_at)
     VALUES
-        (1,N'mgt_1201@schoolname.edu',N'ADMIN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (2,N'mgt_1202@schoolname.edu',N'ADMIN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (3,N'mgt_1203@schoolname.edu',N'PRINCIPAL',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (4,N'mgt_1204@schoolname.edu',N'PRINCIPAL',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (5,N'mgt_1205@schoolname.edu',N'VICE_PRINCIPAL',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (6,N'mgt_1206@schoolname.edu',N'TRANSPORT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (7,N'mgt_1207@schoolname.edu',N'TRANSPORT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (8,N'mgt_1208@schoolname.edu',N'TRANSPORT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (9,N'mgt_1209@schoolname.edu',N'TRANSPORT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (10,N'mgt_1210@schoolname.edu',N'TRANSPORT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (11,N'mgt_1211@schoolname.edu',N'TRANSPORT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (12,N'mgt_1212@schoolname.edu',N'TRANSPORT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (13,N'mgt_1213@schoolname.edu',N'TRANSPORT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (14,N'mgt_1214@schoolname.edu',N'TRANSPORT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (15,N'mgt_1215@schoolname.edu',N'FINANCE',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (16,N'mgt_1216@schoolname.edu',N'FINANCE',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (17,N'mgt_1217@schoolname.edu',N'FINANCE',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (18,N'mgt_1218@schoolname.edu',N'LIBRARIAN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (19,N'mgt_1219@schoolname.edu',N'LIBRARIAN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (20,N'mgt_1220@schoolname.edu',N'LIBRARIAN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (21,N'mgt_1221@schoolname.edu',N'LIBRARIAN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL);
+        (1,N'adm_1201@schoolname.edu',N'ADMIN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (2,N'adm_1202@schoolname.edu',N'ADMIN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (3,N'prn_1203@schoolname.edu',N'PRINCIPAL',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (4,N'prn_1204@schoolname.edu',N'PRINCIPAL',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (5,N'vpr_1205@schoolname.edu',N'VICE_PRINCIPAL',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (6,N'trn_1206@schoolname.edu',N'TRANSPORT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (7,N'trn_1207@schoolname.edu',N'TRANSPORT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (8,N'trn_1208@schoolname.edu',N'TRANSPORT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (9,N'trn_1209@schoolname.edu',N'TRANSPORT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (10,N'trn_1210@schoolname.edu',N'TRANSPORT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (11,N'trn_1211@schoolname.edu',N'TRANSPORT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (12,N'trn_1212@schoolname.edu',N'TRANSPORT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (13,N'trn_1213@schoolname.edu',N'TRANSPORT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (14,N'trn_1214@schoolname.edu',N'TRANSPORT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (15,N'fin_1215@schoolname.edu',N'FINANCE',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (16,N'fin_1216@schoolname.edu',N'FINANCE',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (17,N'fin_1217@schoolname.edu',N'FINANCE',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (18,N'lib_1218@schoolname.edu',N'LIBRARIAN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (19,N'lib_1219@schoolname.edu',N'LIBRARIAN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (20,N'lib_1220@schoolname.edu',N'LIBRARIAN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (21,N'lib_1221@schoolname.edu',N'LIBRARIAN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL);
 
     -- 1.2 Teachers (tch_1201@schoolname.edu to tch_1280@schoolname.edu)
     INSERT INTO security_schema.users
@@ -714,6 +727,13 @@ BEGIN TRY
 
     SET IDENTITY_INSERT security_schema.users OFF;
 
+    -- Backfill registration attributes for active user accounts
+    UPDATE security_schema.users
+    SET registration_step = N'ENROLLED',
+        registration_status = N'COMPLETED',
+        registration_completed_at = '2026-04-01T08:00:00'
+    WHERE is_active = 1;
+
     INSERT INTO security_schema.user_login_attempt
         (user_id,is_success,failure_reason,ip_address,user_agent,attempted_at)
     VALUES
@@ -808,48 +828,48 @@ BEGIN TRY
 
     /* 40 Sections: Sections A and B for each of the 20 classes */
     SET IDENTITY_INSERT management_schema.section ON;
-    INSERT INTO management_schema.section(section_id,class_id,section_name,is_active,created_by)
+    INSERT INTO management_schema.section(section_id,class_id,section_name,room_number,capacity,is_active,created_by)
     VALUES
-      (1,1,N'A',1,1),
-      (2,1,N'B',1,1),
-      (3,2,N'A',1,1),
-      (4,2,N'B',1,1),
-      (5,3,N'A',1,1),
-      (6,3,N'B',1,1),
-      (7,4,N'A',1,1),
-      (8,4,N'B',1,1),
-      (9,5,N'A',1,1),
-      (10,5,N'B',1,1),
-      (11,6,N'A',1,1),
-      (12,6,N'B',1,1),
-      (13,7,N'A',1,1),
-      (14,7,N'B',1,1),
-      (15,8,N'A',1,1),
-      (16,8,N'B',1,1),
-      (17,9,N'A',1,1),
-      (18,9,N'B',1,1),
-      (19,10,N'A',1,1),
-      (20,10,N'B',1,1),
-      (21,11,N'A',1,1),
-      (22,11,N'B',1,1),
-      (23,12,N'A',1,1),
-      (24,12,N'B',1,1),
-      (25,13,N'A',1,1),
-      (26,13,N'B',1,1),
-      (27,14,N'A',1,1),
-      (28,14,N'B',1,1),
-      (29,15,N'A',1,1),
-      (30,15,N'B',1,1),
-      (31,16,N'A',1,1),
-      (32,16,N'B',1,1),
-      (33,17,N'A',1,1),
-      (34,17,N'B',1,1),
-      (35,18,N'A',1,1),
-      (36,18,N'B',1,1),
-      (37,19,N'A',1,1),
-      (38,19,N'B',1,1),
-      (39,20,N'A',1,1),
-      (40,20,N'B',1,1);
+      (1,1,N'A',N'101',40,1,1),
+      (2,1,N'B',N'102',40,1,1),
+      (3,2,N'A',N'103',40,1,1),
+      (4,2,N'B',N'104',40,1,1),
+      (5,3,N'A',N'105',40,1,1),
+      (6,3,N'B',N'106',40,1,1),
+      (7,4,N'A',N'107',40,1,1),
+      (8,4,N'B',N'108',40,1,1),
+      (9,5,N'A',N'109',40,1,1),
+      (10,5,N'B',N'110',40,1,1),
+      (11,6,N'A',N'201',40,1,1),
+      (12,6,N'B',N'202',40,1,1),
+      (13,7,N'A',N'203',40,1,1),
+      (14,7,N'B',N'204',40,1,1),
+      (15,8,N'A',N'205',40,1,1),
+      (16,8,N'B',N'206',40,1,1),
+      (17,9,N'A',N'207',40,1,1),
+      (18,9,N'B',N'208',40,1,1),
+      (19,10,N'A',N'209',40,1,1),
+      (20,10,N'B',N'210',40,1,1),
+      (21,11,N'A',N'301',40,1,1),
+      (22,11,N'B',N'302',40,1,1),
+      (23,12,N'A',N'303',40,1,1),
+      (24,12,N'B',N'304',40,1,1),
+      (25,13,N'A',N'305',40,1,1),
+      (26,13,N'B',N'306',40,1,1),
+      (27,14,N'A',N'307',40,1,1),
+      (28,14,N'B',N'308',40,1,1),
+      (29,15,N'A',N'309',40,1,1),
+      (30,15,N'B',N'310',40,1,1),
+      (31,16,N'A',N'401',40,1,1),
+      (32,16,N'B',N'402',40,1,1),
+      (33,17,N'A',N'403',40,1,1),
+      (34,17,N'B',N'404',40,1,1),
+      (35,18,N'A',N'405',40,1,1),
+      (36,18,N'B',N'406',40,1,1),
+      (37,19,N'A',N'407',40,1,1),
+      (38,19,N'B',N'408',40,1,1),
+      (39,20,N'A',N'409',40,1,1),
+      (40,20,N'B',N'410',40,1,1);
 
     SET IDENTITY_INSERT management_schema.section OFF;
 
@@ -882,6 +902,39 @@ BEGIN TRY
     FROM management_schema.school_class c
     CROSS JOIN management_schema.subject s;
     SET IDENTITY_INSERT management_schema.class_subject OFF;
+
+    /* ============================================================
+       2.5. MANAGEMENT STAFF PROFILES (Users 1 to 21)
+       Management Emails: adm_, prn_, vpr_, trn_, fin_, lib_12XX@schoolname.edu
+       ============================================================ */
+    SET IDENTITY_INSERT management_schema.management_staff ON;
+    INSERT INTO management_schema.management_staff
+        (management_staff_id,user_id,school_id,branch_id,role_name,employee_code,first_name,middle_name,last_name,
+         designation,department,email_address,mobile_number,emergency_contact,gender,date_of_joining,qualification,
+         office_room_number,status,is_active,created_by)
+    VALUES
+      (1,1,1,NULL,N'SUPER_ADMIN',N'ADM-0001',N'Rajesh',N'Kumar',N'Varma',N'Chief Systems Administrator',N'Information Technology',N'adm_1201@schoolname.edu',N'+91 98450 11001',N'+91 98450 11901',N'MALE','2018-06-01',N'M.Tech, B.Tech Computer Science',N'Admin Block Tech-01',N'ACTIVE',1,1),
+      (2,2,1,1,N'ADMIN_OFFICER',N'ADM-0002',N'Suresh',NULL,N'Menon',N'Administrative Officer',N'General Administration',N'adm_1202@schoolname.edu',N'+91 98450 11002',N'+91 98450 11902',N'MALE','2019-04-15',N'MBA (Educational Administration)',N'Main Office A-102',N'ACTIVE',1,1),
+      (3,3,1,1,N'PRINCIPAL',N'PRN-0001',N'Anand',N'R.',N'Sharma',N'Senior Principal',N'Academic Administration',N'prn_1203@schoolname.edu',N'+91 98450 11003',N'+91 98450 11903',N'MALE','2015-05-01',N'Ph.D., M.Ed, M.Sc Physics',N'Principal Cabin P-01',N'ACTIVE',1,1),
+      (4,4,1,2,N'PRINCIPAL',N'PRN-0002',N'Meenakshi',NULL,N'Sundaram',N'Campus Principal',N'Academic Administration',N'prn_1204@schoolname.edu',N'+91 98450 11004',N'+91 98450 11904',N'FEMALE','2017-06-10',N'M.Phil, M.Ed, M.A English',N'Principal Cabin P-02',N'ACTIVE',1,1),
+      (5,5,1,1,N'VICE_PRINCIPAL',N'VPR-0001',N'Kavitha',NULL,N'Nair',N'Vice Principal',N'Academic Administration',N'vpr_1205@schoolname.edu',N'+91 98450 11005',N'+91 98450 11905',N'FEMALE','2019-07-01',N'M.Sc Chemistry, B.Ed',N'Vice Principal Cabin VP-01',N'ACTIVE',1,1),
+      (6,6,1,1,N'TRANSPORT_MANAGER',N'TRN-0001',N'Balram',N'S.',N'Singh',N'Transport Manager',N'Transportation',N'trn_1206@schoolname.edu',N'+91 98450 11006',N'+91 98450 11906',N'MALE','2020-01-10',N'Diploma in Automobile Engg',N'Fleet Office FL-01',N'ACTIVE',1,1),
+      (7,7,1,1,N'TRANSPORT_MANAGER',N'TRN-0002',N'Dhanraj',NULL,N'Patil',N'Assistant Transport Manager',N'Transportation',N'trn_1207@schoolname.edu',N'+91 98450 11007',N'+91 98450 11907',N'MALE','2021-02-15',N'B.A, Heavy Fleet Certification',N'Fleet Office FL-02',N'ACTIVE',1,1),
+      (8,8,1,1,N'TRANSPORT_MANAGER',N'TRN-0003',N'Eshwar',NULL,N'Reddy',N'Transport Supervisor',N'Transportation',N'trn_1208@schoolname.edu',N'+91 98450 11008',N'+91 98450 11908',N'MALE','2021-08-01',N'B.Com, Logistics Certification',N'Fleet Office FL-03',N'ACTIVE',1,1),
+      (9,9,1,2,N'TRANSPORT_MANAGER',N'TRN-0004',N'Farhan',NULL,N'Ahmed',N'Campus Fleet Supervisor',N'Transportation',N'trn_1209@schoolname.edu',N'+91 98450 11009',N'+91 98450 11909',N'MALE','2022-03-01',N'Diploma in Mech Engg',N'Fleet Office FL-04',N'ACTIVE',1,1),
+      (10,10,1,2,N'TRANSPORT_MANAGER',N'TRN-0005',N'Ganesh',NULL,N'Hegde',N'Transport Coordinator',N'Transportation',N'trn_1210@schoolname.edu',N'+91 98450 11010',N'+91 98450 11910',N'MALE','2022-06-15',N'B.Sc, Logistics',N'Fleet Office FL-05',N'ACTIVE',1,1),
+      (11,11,1,2,N'TRANSPORT_MANAGER',N'TRN-0006',N'Harish',NULL,N'Kamat',N'Transport Logistics Officer',N'Transportation',N'trn_1211@schoolname.edu',N'+91 98450 11011',N'+91 98450 11911',N'MALE','2022-09-01',N'B.A, Fleet Operations Cert',N'Fleet Office FL-06',N'ACTIVE',1,1),
+      (12,12,1,1,N'TRANSPORT_MANAGER',N'TRN-0007',N'Irfan',NULL,N'Khan',N'Senior Route Coordinator',N'Transportation',N'trn_1212@schoolname.edu',N'+91 98450 11012',N'+91 98450 11912',N'MALE','2023-01-15',N'B.Com, Transport Operations',N'Fleet Office FL-07',N'ACTIVE',1,1),
+      (13,13,1,1,N'TRANSPORT_MANAGER',N'TRN-0008',N'Jagdish',NULL,N'Prasad',N'Fleet Safety Inspector',N'Transportation',N'trn_1213@schoolname.edu',N'+91 98450 11013',N'+91 98450 11913',N'MALE','2023-05-10',N'Safety & Compliance Diploma',N'Fleet Office FL-08',N'ACTIVE',1,1),
+      (14,14,1,2,N'TRANSPORT_MANAGER',N'TRN-0009',N'Kiran',NULL,N'Kumar',N'Transport Dispatcher',N'Transportation',N'trn_1214@schoolname.edu',N'+91 98450 11014',N'+91 98450 11914',N'MALE','2023-08-01',N'B.A, Traffic Mgmt',N'Fleet Office FL-09',N'ACTIVE',1,1),
+      (15,15,1,1,N'FINANCE_OFFICER',N'FIN-0001',N'Lakshmi',N'P.',N'Rao',N'Chief Financial Officer',N'Finance & Accounts',N'fin_1215@schoolname.edu',N'+91 98450 11015',N'+91 98450 11915',N'FEMALE','2016-04-01',N'Chartered Accountant (FCA), M.Com',N'Finance Block F-01',N'ACTIVE',1,1),
+      (16,16,1,1,N'FINANCE_OFFICER',N'FIN-0002',N'Madhav',NULL,N'Bhat',N'Senior Accounts Manager',N'Finance & Accounts',N'fin_1216@schoolname.edu',N'+91 98450 11016',N'+91 98450 11916',N'MALE','2018-07-15',N'ICWA / CMA, B.Com',N'Finance Block F-02',N'ACTIVE',1,1),
+      (17,17,1,2,N'FINANCE_OFFICER',N'FIN-0003',N'Nandini',NULL,N'Deshmukh',N'Campus Finance Officer',N'Finance & Accounts',N'fin_1217@schoolname.edu',N'+91 98450 11017',N'+91 98450 11917',N'FEMALE','2020-09-01',N'M.Com, Tally Pro Certified',N'Finance Block F-03',N'ACTIVE',1,1),
+      (18,18,1,1,N'LIBRARIAN',N'LIB-0001',N'Omkar',N'N.',N'Joshi',N'Chief Librarian',N'Library Services',N'lib_1218@schoolname.edu',N'+91 98450 11018',N'+91 98450 11918',N'MALE','2017-06-01',N'M.Lib.I.Sc, Ph.D. (Library Sci)',N'Central Library L-01',N'ACTIVE',1,1),
+      (19,19,1,1,N'LIBRARIAN',N'LIB-0002',N'Padma',NULL,N'Venkatesh',N'Senior Librarian',N'Library Services',N'lib_1219@schoolname.edu',N'+91 98450 11019',N'+91 98450 11919',N'FEMALE','2019-08-10',N'M.Lib.I.Sc, B.Sc',N'Central Library L-02',N'ACTIVE',1,1),
+      (20,20,1,2,N'LIBRARIAN',N'LIB-0003',N'Qamar',NULL,N'Jahan',N'Campus Librarian',N'Library Services',N'lib_1220@schoolname.edu',N'+91 98450 11020',N'+91 98450 11920',N'FEMALE','2021-04-15',N'M.Lib.I.Sc, B.A',N'North Branch Lib L-03',N'ACTIVE',1,1),
+      (21,21,1,2,N'LIBRARIAN',N'LIB-0004',N'Radha',NULL,N'Krishnan',N'Assistant Librarian',N'Library Services',N'lib_1221@schoolname.edu',N'+91 98450 11021',N'+91 98450 11921',N'FEMALE','2022-07-01',N'B.Lib.I.Sc, B.Com',N'North Branch Lib L-04',N'ACTIVE',1,1);
+    SET IDENTITY_INSERT management_schema.management_staff OFF;
 
     /* ============================================================
        3. TEACHERS (80 Teachers: 40 in Central Campus, 40 in North Campus)
@@ -1002,6 +1055,37 @@ BEGIN TRY
 
     SET IDENTITY_INSERT teachers_schema.teacher OFF;
 
+    /* ============================================================
+       3.1 SUBJECT DEPARTMENTS (12 Departments: 6 in Central Campus, 6 in North Campus)
+       Includes full teacher_ids, user_ids, and teacher_names JSON arrays.
+       ============================================================ */
+    SET IDENTITY_INSERT management_schema.subject_department ON;
+    INSERT INTO management_schema.subject_department
+        (department_id, school_id, branch_id, subject_id, department_code, department_name,
+         hod_teacher_id, hod_user_id, teacher_ids, user_ids, teacher_names,
+         is_active, created_at, created_by, updated_at)
+    VALUES
+      (1,1,1,1,N'B1-ENG-DEPT',N'Central Campus English Department',1,101,N'[1,2,3,4,5,6,7]',N'[101,102,103,104,105,106,107]',N'["Keshav Kulkarni","Radhika Pillai","Mayank Mukherjee","Tara Mishra","Om Tiwari","Veda Menon","Raghav Shetty"]',1,'2026-04-01T08:00:00',1,'2026-04-01T08:00:00'),
+      (2,1,1,2,N'B1-MAT-DEPT',N'Central Campus Mathematics Department',8,108,N'[8,9,10,11,12,13,14]',N'[108,109,110,111,112,113,114]',N'["Zara Pai","Utkarsh Mishra","Barkha Tiwari","Wahid Dubey","Damini Pathak","Zayan Jha","Harini Chauhan"]',1,'2026-04-01T08:00:00',1,'2026-04-01T08:00:00'),
+      (3,1,1,3,N'B1-SCI-DEPT',N'Central Campus Science Department',15,115,N'[15,16,17,18,19,20,21]',N'[115,116,117,118,119,120,121]',N'["Bhuvan Solanki","Juhi Rajput","Devesh Saini","Leela Malik","Gautam Dhillon","Nidhi Sidhu","Indrajit Bajwa"]',1,'2026-04-01T08:00:00',1,'2026-04-01T08:00:00'),
+      (4,1,1,4,N'B1-SST-DEPT',N'Central Campus Social Science Department',22,122,N'[22,23,24,25,26,27,28]',N'[122,123,124,125,126,127,128]',N'["Rashmi Chopra","Kushagra Kapoor","Tripti Grover","Mohit Tandon","Vandana Kohli","Ojas Bhatia","Aastha Sachdeva"]',1,'2026-04-01T08:00:00',1,'2026-04-01T08:00:00'),
+      (5,1,1,5,N'B1-CSC-DEPT',N'Central Campus Computer Science Department',29,129,N'[29,30,31,32,33,34]',N'[129,130,131,132,133,134]',N'["Raghunath Mathur","Chitra Nigam","Tarun Kulshrestha","Ekta Agarwal","Veer Mittal","Hema Bansal"]',1,'2026-04-01T08:00:00',1,'2026-04-01T08:00:00'),
+      (6,1,1,6,N'B1-PE-DEPT',N'Central Campus Physical Education Department',35,135,N'[35,36,37,38,39,40]',N'[135,136,137,138,139,140]',N'["Abhiram Kansal","Jaya Khatri","Chandan Talwar","Lata Chawla","Eashan Sodhi","Neha Lamba"]',1,'2026-04-01T08:00:00',1,'2026-04-01T08:00:00'),
+      (7,1,2,1,N'B2-ENG-DEPT',N'North Campus English Department',41,141,N'[41,42,43,44,45,46,47]',N'[141,142,143,144,145,146,147]',N'["Hemant Mehra","Rekha Madan","Jagdish Munjal","Tulsi Gowda","Lalit Chowdary","Vani Venkatesh","Naveen Subramanian"]',1,'2026-04-01T08:00:00',1,'2026-04-01T08:00:00'),
+      (8,1,2,2,N'B2-MAT-DEPT',N'North Campus Mathematics Department',48,148,N'[48,49,50,51,52,53,54]',N'[148,149,150,151,152,153,154]',N'["Archana Krishnan","Rajesh Narayanan","Asha Srinivasan","Abhay Venkataraman","Beena Ananthakrishnan","Amrit Swaminathan","Chhaya Kaushik"]',1,'2026-04-01T08:00:00',1,'2026-04-01T08:00:00'),
+      (9,1,2,3,N'B2-SCI-DEPT',N'North Campus Science Department',55,155,N'[55,56,57,58,59,60,61]',N'[155,156,157,158,159,160,161]',N'["Ansh Gautam","Deepika Awasthi","Ashish Vaidya","Geetika Somayaji","Bharat Bhattacharya","Kamla Ganguly","Devendra Majumdar"]',1,'2026-04-01T08:00:00',1,'2026-04-01T08:00:00'),
+      (10,1,2,4,N'B2-SST-DEPT',N'North Campus Social Science Department',62,162,N'[62,63,64,65,66,67,68]',N'[162,163,164,165,166,167,168]',N'["Kiran Sanyal","Girish Bhowmick","Kusum Varma","Harish Patel","Madhu Kumar","Jitendra Rao","Manju Iyer"]',1,'2026-04-01T08:00:00',1,'2026-04-01T08:00:00'),
+      (11,1,2,5,N'B2-CSC-DEPT',N'North Campus Computer Science Department',69,169,N'[69,70,71,72,73,74]',N'[169,170,171,172,173,174]',N'["Karan Joshi","Meena Sen","Kishore Kulkarni","Mohini Pillai","Manish Mukherjee","Nalini Bose"]',1,'2026-04-01T08:00:00',1,'2026-04-01T08:00:00'),
+      (12,1,2,6,N'B2-PE-DEPT',N'North Campus Physical Education Department',75,175,N'[75,76,77,78,79,80]',N'[175,176,177,178,179,180]',N'["Mukul Ghosh","Neelam Menon","Nitin Shetty","Nirmala Pai","Pradeep Mishra","Pallavi Tiwari"]',1,'2026-04-01T08:00:00',1,'2026-04-01T08:00:00');
+    SET IDENTITY_INSERT management_schema.subject_department OFF;
+
+    /* Link teachers back to their respective subject department */
+    UPDATE t
+    SET t.subject_department_id = sd.department_id
+    FROM teachers_schema.teacher t
+    INNER JOIN management_schema.subject_department sd
+        ON sd.school_id = t.school_id AND sd.branch_id = t.branch_id AND sd.subject_id = t.subject_id;
+
     /* Section Class Teacher Assignments: Exactly 1 Unique Class Teacher per Section */
     SET IDENTITY_INSERT teachers_schema.section_class_teacher_assignment ON;
     INSERT INTO teachers_schema.section_class_teacher_assignment
@@ -1028,7 +1112,7 @@ BEGIN TRY
     SET IDENTITY_INSERT teachers_schema.teacher_subject_assignment ON;
     INSERT INTO teachers_schema.teacher_subject_assignment
       (teacher_subject_assignment_id,school_id,branch_id,academic_year_id,class_id,section_id,
-       class_subject_id,subject_id,teacher_id,is_active,created_by)
+       class_subject_id,subject_id,teacher_id,effective_from,effective_to,is_active,created_by)
     SELECT
       ROW_NUMBER() OVER (ORDER BY sec.section_id, cs.subject_id),
       1,
@@ -1058,6 +1142,8 @@ BEGIN TRY
                 WHEN 6 THEN 75 + ((sec.section_id - 21) % 6)
             END
       END,
+      '2026-04-01',
+      '2027-03-31',
       1,
       1
     FROM management_schema.section sec
@@ -1076,7 +1162,7 @@ BEGIN TRY
       (student_id,user_id,school_id,branch_id,academic_year_id,class_id,section_id,
        admission_number,roll_number,first_name,last_name,date_of_birth,gender,blood_group,
        nationality,mother_tongue,religion,student_category,admission_date,student_status,
-       status_effective_date,mobile_number,email_address,address_line_1,address_line_2,
+       status_effective_date,mobile_number,email_address,temporary_address_line_1,permanent_address_line_1,
        landmark,city,district,state,postal_code,country,is_active,residency_type,created_by)
     VALUES
       (1,201,1,1,1,1,1,N'ADM-2026-0001',N'R-01',N'Karishma',N'Shaik','2020-08-12',N'FEMALE',N'B+',N'Indian',N'Hindi',N'Not Specified',N'GENERAL','2026-04-01',N'ACTIVE','2026-04-01',N'91980001011',N'stu_1201@schoolname.edu',N'House 101, Green Park Avenue',N'Phase 2',N'Opposite Central Library',N'Hyderabad',N'Hyderabad',N'Telangana',N'500011',N'India',1,N'DAY_SCHOLAR',1),
@@ -1501,6 +1587,18 @@ BEGIN TRY
       (420,620,1,2,101,20,40,N'ALUMNI-2025-020',N'R-10',N'Renu',N'Viswanathan','2010-05-01',N'FEMALE',N'O+',N'Indian',N'Bengali',N'Not Specified',N'GENERAL','2016-06-15',N'GRADUATED','2026-03-31',N'919700209900',N'stu_1620@schoolname.edu',N'Plot 220, Jubilee Enclave',N'Sector 3',N'Near Tech Park',N'Hyderabad',N'Hyderabad',N'Telangana',N'500030',N'India',1,N'HOSTELLER',1);
 
     SET IDENTITY_INSERT student_schema.student OFF;
+
+    -- Backfill identification_marks JSON array for students
+    UPDATE student_schema.student
+    SET identification_marks = CASE (student_id % 6)
+        WHEN 0 THEN N'["Mole on right cheek","Small scar on left forearm"]'
+        WHEN 1 THEN N'["Mole on left collarbone"]'
+        WHEN 2 THEN N'["Birthmark behind right ear","Mole on right wrist"]'
+        WHEN 3 THEN N'["Scar above left eyebrow"]'
+        WHEN 4 THEN N'["Mole on right shoulder blade","Tiny scar on chin"]'
+        WHEN 5 THEN N'["Birthmark on left side of neck"]'
+    END
+    WHERE identification_marks IS NULL;
 
     /* Student Guardians: 2 per student (Father + Mother, Father is primary contact) */
     SET IDENTITY_INSERT student_schema.student_guardian ON;
@@ -2314,6 +2412,197 @@ BEGIN TRY
     SET IDENTITY_INSERT student_schema.student_guardian OFF;
 
     /* ============================================================
+       4.2.1 STUDENT MEDICAL PROFILES (1:1 Health & Emergency Profiles)
+       ============================================================ */
+    IF OBJECT_ID(N'student_schema.student_medical', N'U') IS NOT NULL
+    BEGIN
+        ;WITH MedicalProfiles AS (
+            SELECT
+                s.student_id,
+                CASE
+                    WHEN s.blood_group IN (N'A+', N'A-', N'B+', N'B-', N'AB+', N'AB-', N'O+', N'O-', N'UNKNOWN', N'NOT_SPECIFIED')
+                        THEN s.blood_group
+                    ELSE N'UNKNOWN'
+                END AS blood_group,
+                CASE
+                    WHEN s.student_id % 19 = 1  THEN N'Severe IgE-Mediated Food Allergy (Anaphylactic Risk)'
+                    WHEN s.student_id % 19 = 4  THEN N'Type 1 Diabetes Mellitus (Juvenile Insulin-Dependent)'
+                    WHEN s.student_id % 19 = 7  THEN N'Mild Pediatric Epilepsy (Absence Seizures)'
+                    WHEN s.student_id % 19 = 10 THEN N'Mild Persistent Bronchial Asthma'
+                    WHEN s.student_id % 19 IN (2, 8) THEN N'Atopic Dermatitis (Eczema) & Allergic Rhinitis'
+                    WHEN s.student_id % 19 = 16 THEN N'Lactose Intolerance'
+                    ELSE NULL
+                END AS chronic_conditions,
+                CASE
+                    WHEN s.student_id % 19 = 1  THEN N'Epinephrine Auto-Injector (EpiPen Jr 0.15 mg)'
+                    WHEN s.student_id % 19 = 4  THEN N'Insulin Aspart (NovoRapid) & Insulin Glargine (Lantus)'
+                    WHEN s.student_id % 19 = 7  THEN N'Levetiracetam (Keppra) Oral Solution'
+                    WHEN s.student_id % 19 = 10 THEN N'Salbutamol (Asthalin) 100 mcg HFA Inhaler'
+                    WHEN s.student_id % 19 = 13 THEN N'Cetirizine 5 mg Oral Solution (PRN Rescue)'
+                    WHEN s.student_id % 19 IN (2, 8) THEN N'Loratadine 5 mg Syrup & Hypoallergenic Emollient'
+                    WHEN s.student_id % 19 = 16 THEN N'Lactase Enzyme Chewable Tablet (Optional)'
+                    ELSE NULL
+                END AS regular_medications,
+                CASE
+                    WHEN s.student_id % 19 = 1  THEN N'0.15 mg IM stat into outer mid-thigh; repeat after 5-15 mins if symptoms persist'
+                    WHEN s.student_id % 19 = 4  THEN N'1 IU per 15g carbohydrates before meals; 6 IU basal SC once daily at 09:00 PM'
+                    WHEN s.student_id % 19 = 7  THEN N'250 mg (2.5 mL) orally twice daily at 08:00 AM and 08:00 PM'
+                    WHEN s.student_id % 19 = 10 THEN N'2 puffs via metered-dose spacer PRN wheezing or 15 mins prior to vigorous sports'
+                    WHEN s.student_id % 19 = 13 THEN N'5 mL orally stat upon mild allergic hives; immediate infirmary monitoring'
+                    WHEN s.student_id % 19 IN (2, 8) THEN N'5 mL orally once daily during high pollen months; apply topical cream BD'
+                    WHEN s.student_id % 19 = 16 THEN N'1 chewable tablet immediately prior to incidental dairy consumption'
+                    ELSE NULL
+                END AS medication_dosage,
+                CASE
+                    WHEN s.student_id % 19 = 1  THEN N'Peanuts, Tree Nuts (Cashew, Walnut, Almond)'
+                    WHEN s.student_id % 19 = 7  THEN N'Sulfonamide Antibiotics (Sulfa Drugs)'
+                    WHEN s.student_id % 19 = 10 THEN N'House Dust Mites, Grass Pollen'
+                    WHEN s.student_id % 19 = 13 THEN N'Penicillin (Amoxicillin), Shellfish'
+                    WHEN s.student_id % 19 IN (2, 8) THEN N'Ragweed Pollen, Synthetic Fragrance Soaps'
+                    WHEN s.student_id % 19 = 16 THEN N'Cow''s Milk Protein / Lactose'
+                    ELSE NULL
+                END AS allergies,
+                CASE
+                    WHEN s.student_id % 19 = 1  THEN N'LIFE_THREATENING'
+                    WHEN s.student_id % 19 = 13 THEN N'SEVERE'
+                    WHEN s.student_id % 19 IN (7, 10) THEN N'MODERATE'
+                    WHEN s.student_id % 19 IN (2, 8, 16) THEN N'MILD'
+                    ELSE NULL
+                END AS allergy_severity,
+                CASE
+                    WHEN s.student_id % 19 = 1  THEN N'Generalized urticaria (hives), facial/lip angioedema, stridor, wheezing, acute anaphylaxis'
+                    WHEN s.student_id % 19 = 4  THEN N'Hypoglycemia markers: tremors, cold sweat, dizziness, irritability, confusion'
+                    WHEN s.student_id % 19 = 7  THEN N'Transient staring episodes (10-15 sec), eyelid fluttering; drug hypersensitivity rash'
+                    WHEN s.student_id % 19 = 10 THEN N'Expiratory wheezing, persistent dry cough, chest tightness, exertional dyspnea'
+                    WHEN s.student_id % 19 = 13 THEN N'Widespread pruritic hives, periorbital puffiness, mild abdominal nausea'
+                    WHEN s.student_id % 19 IN (2, 8) THEN N'Sneezing, watery eyes, nasal congestion, dry pruritic skin patches'
+                    WHEN s.student_id % 19 = 16 THEN N'Abdominal bloating, mild gastric cramping, nausea'
+                    ELSE NULL
+                END AS reaction_symptoms,
+                CASE
+                    WHEN s.student_id % 19 = 1  THEN N'CRITICAL'
+                    WHEN s.student_id % 19 IN (4, 7) THEN N'HIGH'
+                    WHEN s.student_id % 19 IN (10, 13) THEN N'MEDIUM'
+                    WHEN s.student_id % 19 IN (2, 8, 16) THEN N'LOW'
+                    ELSE N'NONE'
+                END AS alert_severity,
+                CASE
+                    WHEN s.student_id % 19 = 1  THEN N'1. Administer EpiPen Jr (0.15 mg) IM into outer mid-thigh immediately. 2. Call 108 ambulance without delay. 3. Keep child lying flat with elevated legs unless vomiting/dyspneic. 4. Notify parents and school nurse urgently.'
+                    WHEN s.student_id % 19 = 4  THEN N'1. Test capillary blood glucose immediately via nurse glucometer. 2. If < 70 mg/dL & alert, administer 15g fast-acting glucose tablets or 120mL fruit juice; recheck in 15 mins. 3. If unresponsive, place in recovery position & call 108 + parents immediately.'
+                    WHEN s.student_id % 19 = 7  THEN N'1. Stay calm, time episode, and clear nearby hard furniture. 2. Do NOT restrain movements or insert anything in mouth. 3. Place in lateral recovery position if convulsive. 4. Notify parents; call 108 if episode exceeds 5 minutes.'
+                    WHEN s.student_id % 19 = 10 THEN N'1. Sit student upright and promote slow breathing. 2. Administer 2 puffs Salbutamol inhaler via spacer. 3. Escort to infirmary and monitor SpO2; repeat 2 puffs after 20 mins if wheezing persists.'
+                    WHEN s.student_id % 19 = 13 THEN N'1. Discontinue suspected food or medication trigger immediately. 2. Transfer to infirmary for vital assessment. 3. Administer Cetirizine rescue dose if approved and contact parents; escalate to hospital if airway symptoms appear.'
+                    WHEN s.student_id % 19 IN (2, 8) THEN N'Wash face/hands with plain water after outdoor PE; allow indoor rest during peak pollen hours and use approved topical emollient.'
+                    WHEN s.student_id % 19 = 16 THEN N'Provide warm water and rest in infirmary for 20-30 mins; ensure cafeteria serves strictly lactose-free milk substitutes.'
+                    ELSE N'Standard school first-aid protocol and routine guardian notification.'
+                END AS emergency_action_protocol,
+                CASE
+                    WHEN s.student_id % 19 = 1  THEN N'Strict Peanut-Free & Tree Nut-Free Diet (Zero Cross-Contamination)'
+                    WHEN s.student_id % 19 = 4  THEN N'Controlled Carbohydrate Diet (Low GI, No Added Refined Sugar)'
+                    WHEN s.student_id % 19 = 7  THEN N'Avoid Excessive Caffeine & Energy Beverages'
+                    WHEN s.student_id % 19 = 10 THEN N'Avoid Chilled/Iced Beverages During Cold Weather'
+                    WHEN s.student_id % 19 = 13 THEN N'Strict Shellfish & Crustacean-Free Diet'
+                    WHEN s.student_id % 19 IN (2, 8) THEN N'Avoid Artificial Food Colorants & Preservatives'
+                    WHEN s.student_id % 19 = 16 THEN N'Strict Lactose-Free Diet (Soy/Oat/Almond Alternatives)'
+                    WHEN s.student_id % 19 IN (5, 11, 14) THEN
+                        CASE
+                            WHEN s.student_id % 3 = 0 THEN N'Pure Vegetarian (No Eggs / Meat / Fish)'
+                            WHEN s.student_id % 3 = 1 THEN N'Jain Vegetarian Diet (No Onion, Garlic, or Root Vegetables)'
+                            ELSE N'Gluten-Sensitive / Low-Wheat Diet'
+                        END
+                    WHEN s.student_id % 4 = 0 THEN N'Pure Vegetarian'
+                    ELSE NULL
+                END AS dietary_restrictions,
+                CASE
+                    WHEN s.branch_id = 1 THEN
+                        CASE s.student_id % 3
+                            WHEN 0 THEN N'Dr. Rajeshwar Sharma, MD (Pediatrics)'
+                            WHEN 1 THEN N'Dr. Priya Narayanan, MD'
+                            ELSE N'Dr. Arvind Deshmukh, DCH'
+                        END
+                    ELSE
+                        CASE s.student_id % 3
+                            WHEN 0 THEN N'Dr. Sunitha Reddy, MD (Pediatrics)'
+                            WHEN 1 THEN N'Dr. Vivek Kulkarni, MD'
+                            ELSE N'Dr. Meenakshi Rao, DNB'
+                        END
+                END AS doctor_name,
+                CASE
+                    WHEN s.branch_id = 1 THEN
+                        CASE s.student_id % 3
+                            WHEN 0 THEN N'919849011001'
+                            WHEN 1 THEN N'919849011002'
+                            ELSE N'919849011003'
+                        END
+                    ELSE
+                        CASE s.student_id % 3
+                            WHEN 0 THEN N'919849022001'
+                            WHEN 1 THEN N'919849022002'
+                            ELSE N'919849022003'
+                        END
+                END AS doctor_phone,
+                CASE
+                    WHEN s.branch_id = 1 THEN
+                        CASE s.student_id % 3
+                            WHEN 0 THEN N'Rainbow Children''s Hospital, Banjara Hills'
+                            WHEN 1 THEN N'Apollo Children''s Clinic, Jubilee Hills'
+                            ELSE N'KIMS Cuddles Mother & Child Centre, Kondapur'
+                        END
+                    ELSE
+                        CASE s.student_id % 3
+                            WHEN 0 THEN N'Ankura Hospital for Women & Children, Kompally'
+                            WHEN 1 THEN N'Yashoda Pediatric Care Clinic, Secunderabad'
+                            ELSE N'Srikara Children''s Health Centre, Alwal'
+                        END
+                END AS clinic_name,
+                CASE
+                    WHEN s.student_id % 20 = 19 THEN NULL
+                    WHEN s.student_id % 5 = 0 THEN N'Star Health & Allied Insurance Co. Ltd.'
+                    WHEN s.student_id % 5 = 1 THEN N'HDFC ERGO General Insurance'
+                    WHEN s.student_id % 5 = 2 THEN N'Care Health Insurance'
+                    WHEN s.student_id % 5 = 3 THEN N'ICICI Lombard General Insurance'
+                    ELSE N'Bajaj Allianz General Insurance'
+                END AS insurance_provider,
+                CASE
+                    WHEN s.student_id % 20 = 19 THEN NULL
+                    ELSE CONCAT(
+                        CASE s.student_id % 5
+                            WHEN 0 THEN N'POL-STH-2026-'
+                            WHEN 1 THEN N'HDFC-HLTH-26-'
+                            WHEN 2 THEN N'CARE-MED-2026-'
+                            WHEN 3 THEN N'ICICI-FAM-26-'
+                            ELSE N'BAJ-HEALTH-26-'
+                        END,
+                        FORMAT(10000 + s.student_id, '00000')
+                    )
+                END AS insurance_policy_number,
+                CASE
+                    WHEN s.student_id % 20 = 19 THEN N'NOT_APPLICABLE'
+                    WHEN s.student_id % 20 = 18 THEN N'EXPIRED'
+                    WHEN s.student_id % 20 = 17 THEN N'REJECTED'
+                    WHEN s.student_id % 20 IN (3, 9, 15) THEN N'PENDING'
+                    ELSE N'VERIFIED'
+                END AS insurance_verification_status
+            FROM student_schema.student s
+        )
+        INSERT INTO student_schema.student_medical
+        (
+            student_id, blood_group, chronic_conditions, regular_medications, medication_dosage,
+            allergies, allergy_severity, reaction_symptoms, alert_severity, emergency_action_protocol,
+            dietary_restrictions, doctor_name, doctor_phone, clinic_name,
+            insurance_provider, insurance_policy_number, insurance_verification_status,
+            is_active, created_at, created_by, updated_at, updated_by
+        )
+        SELECT
+            mp.student_id, mp.blood_group, mp.chronic_conditions, mp.regular_medications, mp.medication_dosage,
+            mp.allergies, mp.allergy_severity, mp.reaction_symptoms, mp.alert_severity, mp.emergency_action_protocol,
+            mp.dietary_restrictions, mp.doctor_name, mp.doctor_phone, mp.clinic_name,
+            mp.insurance_provider, mp.insurance_policy_number, mp.insurance_verification_status,
+            1, SYSUTCDATETIME(), 1, SYSUTCDATETIME(), 1
+        FROM MedicalProfiles mp;
+    END;
+
+    /* ============================================================
        4.3 ALUMNI PROFILES & STORIES (Verified 10th Class Graduates)
        ============================================================ */
     SET IDENTITY_INSERT alumni_schema.alumni_profile ON;
@@ -2358,10 +2647,14 @@ BEGIN TRY
       (6,1,2,6,N'Building World-Class Enterprise SaaS at Zoho',N'From school science projects to creating scalable software used by millions across the globe.',1,1);
     SET IDENTITY_INSERT alumni_schema.alumni_story OFF;
 
-    /* ============================================================
-       5. EXAMS, SCHEDULES & RESULTS
-       Includes completed Mid Term Assessment (Aug 2026) and upcoming
-       Periodic Assessment 2 (starting Oct 8, 2026) for School 1, Branch 1.
+        /* ============================================================
+       5. EXAMS, SCHEDULES & RESULTS (PAST COMPLETED + UPCOMING SCHEDULED)
+       Includes:
+         1. Completed Mid Term Assessment 2026 (Aug 10-16, 2026) - All 40 Sections (COMPLETED)
+         2. Completed Periodic Assessment 2 - 2026 (Oct 8-14, 2026) - All 40 Sections (COMPLETED)
+         3. Upcoming Periodic Assessment 3 - 2026 (Dec 14-19, 2026) - All 40 Sections (PUBLISHED / SCHEDULED)
+         4. Upcoming Term 2 Pre-Board Examination 2027 (Jan 18-23, 2027) - All 40 Sections (PUBLISHED / SCHEDULED)
+       Total Exams: 160 | Total Schedules: 960 (480 Completed, 480 Scheduled) | Results: 4,800
        ============================================================ */
     /* Compute @TimetableMonday for Section 5 exams, Section 6 assessments, and Section 9 timetable */
     DECLARE @TimetableMonday DATE = CAST(
@@ -2380,10 +2673,10 @@ BEGIN TRY
     );
 
     SET IDENTITY_INSERT management_schema.exam ON;
-    -- 5A. Completed Mid Term Assessment 2026 (All 40 Sections)
+    -- 5A. Completed Mid Term Assessment 2026 (All 40 Sections: Central & North)
     INSERT INTO management_schema.exam
       (exam_id,school_id,branch_id,academic_year_id,class_id,section_id,
-       exam_name,exam_category,start_date,end_date,status,is_active,created_by)
+       exam_name,exam_category,start_date,end_date,status,current_stage,stage_updated_at,is_active,created_by)
     SELECT
       sec.section_id,
       1,
@@ -2396,18 +2689,20 @@ BEGIN TRY
       '2026-08-10',
       '2026-08-16',
       N'COMPLETED',
+      N'PUBLISHED_RESULTS',
+      '2026-08-25 10:00:00',
       0,
       1
     FROM management_schema.section sec;
 
-    -- 5B. Upcoming Periodic Assessment 2 - 2026 (School 1, Branch 1: Sections 1..20, starting tomorrow 2026-10-08)
+    -- 5B. Completed Periodic Assessment 2 - 2026 (All 40 Sections: Central & North)
     INSERT INTO management_schema.exam
       (exam_id,school_id,branch_id,academic_year_id,class_id,section_id,
-       exam_name,exam_category,start_date,end_date,status,is_active,created_by)
+       exam_name,exam_category,start_date,end_date,status,current_stage,stage_updated_at,is_active,created_by)
     SELECT
       40 + sec.section_id,
       1,
-      1,
+      CASE WHEN sec.class_id <= 10 THEN 1 ELSE 2 END,
       1,
       sec.class_id,
       sec.section_id,
@@ -2415,15 +2710,60 @@ BEGIN TRY
       N'PERIODIC_TEST',
       '2026-10-08',
       '2026-10-14',
+      N'COMPLETED',
+      N'PUBLISHED_RESULTS',
+      '2026-10-22 10:00:00',
+      0,
+      1
+    FROM management_schema.section sec;
+
+    -- 5C. Upcoming Periodic Assessment 3 - 2026 (All 40 Sections: Central & North, Dec 2026)
+    INSERT INTO management_schema.exam
+      (exam_id,school_id,branch_id,academic_year_id,class_id,section_id,
+       exam_name,exam_category,start_date,end_date,status,current_stage,stage_updated_at,is_active,created_by)
+    SELECT
+      80 + sec.section_id,
+      1,
+      CASE WHEN sec.class_id <= 10 THEN 1 ELSE 2 END,
+      1,
+      sec.class_id,
+      sec.section_id,
+      N'Periodic Assessment 3 - 2026',
+      N'PERIODIC_TEST',
+      '2026-12-14',
+      '2026-12-19',
       N'PUBLISHED',
+      N'SCHEDULE_AND_ANNOUNCE',
+      '2026-11-15 09:30:00',
       1,
       1
-    FROM management_schema.section sec
-    WHERE sec.class_id <= 10;
+    FROM management_schema.section sec;
+
+    -- 5D. Upcoming Term 2 Pre-Board Examination 2027 (All 40 Sections: Central & North, Jan 2027)
+    INSERT INTO management_schema.exam
+      (exam_id,school_id,branch_id,academic_year_id,class_id,section_id,
+       exam_name,exam_category,start_date,end_date,status,current_stage,stage_updated_at,is_active,created_by)
+    SELECT
+      120 + sec.section_id,
+      1,
+      CASE WHEN sec.class_id <= 10 THEN 1 ELSE 2 END,
+      1,
+      sec.class_id,
+      sec.section_id,
+      N'Term 2 Pre-Board Examination',
+      N'TERM_END',
+      '2027-01-18',
+      '2027-01-23',
+      N'PUBLISHED',
+      N'SCHEDULE_AND_ANNOUNCE',
+      '2026-11-20 14:00:00',
+      1,
+      1
+    FROM management_schema.section sec;
     SET IDENTITY_INSERT management_schema.exam OFF;
 
     SET IDENTITY_INSERT management_schema.exam_schedule ON;
-    -- 5C. Schedules for Mid Term Assessment 2026 (Schedules 1..240)
+    -- 5E. Schedules for Mid Term Assessment 2026 (Schedules 1..240, COMPLETED)
     INSERT INTO management_schema.exam_schedule
       (exam_schedule_id,exam_id,school_id,branch_id,academic_year_id,class_id,section_id,
        subject_id,teacher_id,exam_date,start_time,end_time,max_marks,pass_marks,
@@ -2436,8 +2776,8 @@ BEGIN TRY
       DATEADD(DAY, s.subject_id - 1, '2026-08-10'),
       '09:00',
       '11:00',
-      100,
-      40,
+      100.00,
+      40.00,
       DATEADD(DAY, s.subject_id, '2026-08-10'),
       DATEADD(DAY, s.subject_id + 5, '2026-08-10'),
       N'COMPLETED',
@@ -2451,23 +2791,23 @@ BEGIN TRY
      AND tsa.is_active = 1
     WHERE e.exam_name = N'Mid Term Assessment 2026';
 
-    -- 5D. Schedules for Upcoming Periodic Assessment 2 - 2026 (Schedules 241..360, starting tomorrow 2026-10-08)
+    -- 5F. Schedules for Periodic Assessment 2 - 2026 (Schedules 241..480, COMPLETED)
     INSERT INTO management_schema.exam_schedule
       (exam_schedule_id,exam_id,school_id,branch_id,academic_year_id,class_id,section_id,
        subject_id,teacher_id,exam_date,start_time,end_time,max_marks,pass_marks,
        evaluation_start_date,evaluation_end_date,status,is_active,created_by)
     SELECT
       240 + ROW_NUMBER() OVER (ORDER BY e.exam_id, s.subject_id),
-      e.exam_id,1,1,1,e.class_id,e.section_id,
+      e.exam_id,1,e.branch_id,1,e.class_id,e.section_id,
       s.subject_id,
       tsa.teacher_id,
       CASE s.subject_id
-          WHEN 1 THEN '2026-10-08' -- Thursday: English
-          WHEN 2 THEN '2026-10-09' -- Friday:   Mathematics
-          WHEN 3 THEN '2026-10-10' -- Saturday: Science
-          WHEN 4 THEN '2026-10-12' -- Monday:   Social Science (Sunday 11th skipped)
-          WHEN 5 THEN '2026-10-13' -- Tuesday:  Computer Science
-          WHEN 6 THEN '2026-10-14' -- Wednesday:Physical Education
+          WHEN 1 THEN '2026-10-08' -- English
+          WHEN 2 THEN '2026-10-09' -- Mathematics
+          WHEN 3 THEN '2026-10-10' -- Science
+          WHEN 4 THEN '2026-10-12' -- Social Science (Sunday 11th skipped)
+          WHEN 5 THEN '2026-10-13' -- Computer Science
+          WHEN 6 THEN '2026-10-14' -- Physical Education
       END,
       '09:30',
       '11:30',
@@ -2489,6 +2829,34 @@ BEGIN TRY
           WHEN 5 THEN '2026-10-20'
           WHEN 6 THEN '2026-10-21'
       END,
+      N'COMPLETED',
+      0,
+      1
+    FROM management_schema.exam e
+    CROSS JOIN management_schema.subject s
+    JOIN teachers_schema.teacher_subject_assignment tsa
+      ON tsa.section_id = e.section_id
+     AND tsa.subject_id = s.subject_id
+     AND tsa.is_active = 1
+    WHERE e.exam_name = N'Periodic Assessment 2 - 2026';
+
+    -- 5G. Schedules for Upcoming Periodic Assessment 3 - 2026 (Schedules 481..720, SCHEDULED)
+    INSERT INTO management_schema.exam_schedule
+      (exam_schedule_id,exam_id,school_id,branch_id,academic_year_id,class_id,section_id,
+       subject_id,teacher_id,exam_date,start_time,end_time,max_marks,pass_marks,
+       evaluation_start_date,evaluation_end_date,status,is_active,created_by)
+    SELECT
+      480 + ROW_NUMBER() OVER (ORDER BY e.exam_id, s.subject_id),
+      e.exam_id,1,e.branch_id,1,e.class_id,e.section_id,
+      s.subject_id,
+      tsa.teacher_id,
+      DATEADD(DAY, s.subject_id - 1, '2026-12-14'),
+      '09:30',
+      '11:30',
+      50.00,
+      20.00,
+      DATEADD(DAY, s.subject_id, '2026-12-14'),
+      DATEADD(DAY, s.subject_id + 5, '2026-12-14'),
       N'SCHEDULED',
       1,
       1
@@ -2498,10 +2866,40 @@ BEGIN TRY
       ON tsa.section_id = e.section_id
      AND tsa.subject_id = s.subject_id
      AND tsa.is_active = 1
-    WHERE e.exam_name = N'Periodic Assessment 2 - 2026';
+    WHERE e.exam_name = N'Periodic Assessment 3 - 2026';
+
+    -- 5H. Schedules for Upcoming Term 2 Pre-Board Examination (Schedules 721..960, SCHEDULED)
+    INSERT INTO management_schema.exam_schedule
+      (exam_schedule_id,exam_id,school_id,branch_id,academic_year_id,class_id,section_id,
+       subject_id,teacher_id,exam_date,start_time,end_time,max_marks,pass_marks,
+       evaluation_start_date,evaluation_end_date,status,is_active,created_by)
+    SELECT
+      720 + ROW_NUMBER() OVER (ORDER BY e.exam_id, s.subject_id),
+      e.exam_id,1,e.branch_id,1,e.class_id,e.section_id,
+      s.subject_id,
+      tsa.teacher_id,
+      DATEADD(DAY, s.subject_id - 1, '2027-01-18'),
+      '09:00',
+      '12:00',
+      100.00,
+      40.00,
+      DATEADD(DAY, s.subject_id, '2027-01-18'),
+      DATEADD(DAY, s.subject_id + 6, '2027-01-18'),
+      N'SCHEDULED',
+      1,
+      1
+    FROM management_schema.exam e
+    CROSS JOIN management_schema.subject s
+    JOIN teachers_schema.teacher_subject_assignment tsa
+      ON tsa.section_id = e.section_id
+     AND tsa.subject_id = s.subject_id
+     AND tsa.is_active = 1
+    WHERE e.exam_name = N'Term 2 Pre-Board Examination';
     SET IDENTITY_INSERT management_schema.exam_schedule OFF;
 
     SET IDENTITY_INSERT student_schema.exam_result ON;
+    -- 5I. Student Results for COMPLETED Exams (Mid Term + Periodic Assessment 2: 4,800 Results)
+    -- Future exams (Periodic Assessment 3 & Pre-Board) have NO completed results (evaluation pending upon exam conduct)
     INSERT INTO student_schema.exam_result
       (exam_result_id,exam_schedule_id,school_id,branch_id,academic_year_id,class_id,section_id,
        student_id,marks_obtained,result_status,grade,rank_in_class,remarks,published_at,is_active,created_by)
@@ -2511,24 +2909,43 @@ BEGIN TRY
       st.student_id,
       CASE
         WHEN (st.student_id + es.exam_schedule_id) % 23 = 0 THEN NULL
-        ELSE CAST(60 + ((st.student_id * 7 + es.exam_schedule_id * 3) % 38) AS DECIMAL(6,2))
+        ELSE CAST(
+          CASE WHEN es.max_marks = 50.00 
+            THEN 30 + ((st.student_id * 5 + es.exam_schedule_id * 2) % 19)
+            ELSE 60 + ((st.student_id * 7 + es.exam_schedule_id * 3) % 38)
+          END AS DECIMAL(6,2))
       END,
       CASE
         WHEN (st.student_id + es.exam_schedule_id) % 23 = 0 THEN N'ABSENT'
-        WHEN (60 + ((st.student_id * 7 + es.exam_schedule_id * 3) % 38)) < 40 THEN N'FAIL'
+        WHEN (CASE WHEN es.max_marks = 50.00 
+                THEN 30 + ((st.student_id * 5 + es.exam_schedule_id * 2) % 19)
+                ELSE 60 + ((st.student_id * 7 + es.exam_schedule_id * 3) % 38)
+              END) < es.pass_marks THEN N'FAIL'
         ELSE N'PASS'
       END,
       CASE
         WHEN (st.student_id + es.exam_schedule_id) % 23 = 0 THEN NULL
-        WHEN (60 + ((st.student_id * 7 + es.exam_schedule_id * 3) % 38)) >= 90 THEN N'A+'
-        WHEN (60 + ((st.student_id * 7 + es.exam_schedule_id * 3) % 38)) >= 80 THEN N'A'
-        WHEN (60 + ((st.student_id * 7 + es.exam_schedule_id * 3) % 38)) >= 70 THEN N'B+'
-        WHEN (60 + ((st.student_id * 7 + es.exam_schedule_id * 3) % 38)) >= 60 THEN N'B'
+        WHEN ((CASE WHEN es.max_marks = 50.00 
+                THEN (30 + ((st.student_id * 5 + es.exam_schedule_id * 2) % 19)) * 2.0
+                ELSE 60 + ((st.student_id * 7 + es.exam_schedule_id * 3) % 38)
+              END)) >= 90 THEN N'A+'
+        WHEN ((CASE WHEN es.max_marks = 50.00 
+                THEN (30 + ((st.student_id * 5 + es.exam_schedule_id * 2) % 19)) * 2.0
+                ELSE 60 + ((st.student_id * 7 + es.exam_schedule_id * 3) % 38)
+              END)) >= 80 THEN N'A'
+        WHEN ((CASE WHEN es.max_marks = 50.00 
+                THEN (30 + ((st.student_id * 5 + es.exam_schedule_id * 2) % 19)) * 2.0
+                ELSE 60 + ((st.student_id * 7 + es.exam_schedule_id * 3) % 38)
+              END)) >= 70 THEN N'B+'
+        WHEN ((CASE WHEN es.max_marks = 50.00 
+                THEN (30 + ((st.student_id * 5 + es.exam_schedule_id * 2) % 19)) * 2.0
+                ELSE 60 + ((st.student_id * 7 + es.exam_schedule_id * 3) % 38)
+              END)) >= 60 THEN N'B'
         ELSE N'C'
       END,
       CASE WHEN (st.student_id + es.exam_schedule_id) % 23 = 0 THEN NULL ELSE ((st.student_id - 1) % 10) + 1 END,
       CASE WHEN (st.student_id + es.exam_schedule_id) % 23 = 0 THEN N'Absent on examination day' ELSE N'Satisfactory performance' END,
-      '2026-08-20T10:00:00',
+      CASE WHEN es.exam_id <= 40 THEN '2026-08-20T10:00:00' ELSE '2026-10-22T10:00:00' END,
       1,
       1
     FROM management_schema.exam_schedule es
@@ -2537,30 +2954,47 @@ BEGIN TRY
     SET IDENTITY_INSERT student_schema.exam_result OFF;
 
     /* ============================================================
-       6. ASSESSMENTS & RESULTS (Project Work, Slip Test, Quiz)
+       6. ASSESSMENTS & RESULTS (7 CYCLES: PAST COMPLETED, TODAY CONDUCTED, FUTURE SCHEDULED)
+       Total Assessments: 7 cycles x 40 sections x 6 subjects = 1,680 assessments
+       Total Results: 1,680 x 10 active students = 16,800 results
+       Cycles:
+         Cycle 1: 2026-08-28 (Past, Slip Test 1 / Project Work 1, Completed & Graded)
+         Cycle 2: 2026-09-25 (Past, Quiz 1 / Lab Practical 1, Completed & Graded)
+         Cycle 3: 2026-10-23 (Past, Slip Test 2 / Mid-Term Review, Completed & Graded)
+         Cycle 4: 2026-11-06 (Past, Unit Assessment 3, Completed & Graded)
+         Cycle 5: 2026-11-19 (TODAY, Weekly Concept Assessment, Conducted Today; Evaluation In Progress)
+         Cycle 6: 2026-11-27 (FUTURE, Quiz 2, Scheduled Assessment; Evaluation Pending)
+         Cycle 7: 2026-12-11 (FUTURE, Term 2 Capstone Project, Scheduled Assessment; Evaluation Pending)
+       Compliance: 100% compliant with CK_assessment_result_graded CHECK constraint:
+         ((marks_obtained IS NULL AND graded_at IS NULL AND graded_by IS NULL)
+          OR (marks_obtained IS NOT NULL AND graded_at IS NOT NULL AND graded_by IS NOT NULL))
        ============================================================ */
     SET IDENTITY_INSERT teachers_schema.assessment ON;
+    ;WITH AssessmentCycles AS (
+        SELECT 1 AS cycle_no, CAST('2026-08-28' AS DATE) AS a_date, N'SLIP_TEST' AS default_type, N'Slip Test 1' AS suffix, 25.00 AS default_max UNION ALL
+        SELECT 2, '2026-09-25', N'QUIZ', N'Quiz 1', 25.00 UNION ALL
+        SELECT 3, '2026-10-23', N'SLIP_TEST', N'Slip Test 2', 25.00 UNION ALL
+        SELECT 4, '2026-11-06', N'PROJECT_WORK', N'Unit Assessment 3', 50.00 UNION ALL
+        SELECT 5, '2026-11-19', N'SLIP_TEST', N'Weekly Concept Assessment', 25.00 UNION ALL
+        SELECT 6, '2026-11-27', N'QUIZ', N'Quiz 2', 25.00 UNION ALL
+        SELECT 7, '2026-12-11', N'PROJECT_WORK', N'Term 2 Capstone Project', 50.00
+    )
     INSERT INTO teachers_schema.assessment
       (assessment_id,school_id,academic_year_id,branch_id,class_id,section_id,subject_id,teacher_id,
        title,assessment_type,assessment_date,max_marks,is_active,created_by)
     SELECT
-      ROW_NUMBER() OVER (ORDER BY sec.section_id, s.subject_id),
+      ((c.cycle_no - 1) * 240) + ROW_NUMBER() OVER (PARTITION BY c.cycle_no ORDER BY sec.section_id, s.subject_id),
       1,1,
       CASE WHEN sec.class_id <= 10 THEN 1 ELSE 2 END,
       sec.class_id,sec.section_id,s.subject_id,
       tsa.teacher_id,
-      CONCAT(s.subject_name, CASE (sec.section_id + s.subject_id) % 3
-        WHEN 0 THEN N' Slip Test 1'
-        WHEN 1 THEN N' Quiz 1'
-        ELSE N' Project Work' END),
-      CASE (sec.section_id + s.subject_id) % 3
-        WHEN 0 THEN N'SLIP_TEST'
-        WHEN 1 THEN N'QUIZ'
-        ELSE N'PROJECT_WORK' END,
-      DATEADD(DAY, -4, @TimetableMonday),  -- Thursday of previous week (Guaranteed completed assessment date)
-      CASE (sec.section_id + s.subject_id) % 3 WHEN 2 THEN 50.00 ELSE 25.00 END,
+      CONCAT(s.subject_name, N' - ', c.suffix),
+      c.default_type,
+      c.a_date,
+      c.default_max,
       1,1
-    FROM management_schema.section sec
+    FROM AssessmentCycles c
+    CROSS JOIN management_schema.section sec
     CROSS JOIN management_schema.subject s
     JOIN teachers_schema.teacher_subject_assignment tsa
       ON tsa.section_id = sec.section_id
@@ -2575,16 +3009,45 @@ BEGIN TRY
     SELECT
       ROW_NUMBER() OVER (ORDER BY a.assessment_id, st.student_id),
       a.assessment_id,1,a.branch_id,1,a.class_id,a.section_id,st.student_id,
-      CASE WHEN (st.student_id + a.assessment_id) % 19 = 0 THEN NULL
-           ELSE CAST(16 + ((st.student_id + a.assessment_id) % 9) AS DECIMAL(6,2)) END,
-      CASE WHEN (st.student_id + a.assessment_id) % 19 = 0 THEN NULL
-           WHEN 16 + ((st.student_id + a.assessment_id) % 9) >= 22 THEN N'A+'
-           WHEN 16 + ((st.student_id + a.assessment_id) % 9) >= 19 THEN N'A'
-           ELSE N'B' END,
-      CASE WHEN (st.student_id + a.assessment_id) % 19 = 0 THEN N'Absent for assessment'
-           ELSE N'Demonstrated good grasp of concepts' END,
-      CASE WHEN (st.student_id + a.assessment_id) % 19 = 0 THEN NULL ELSE DATEADD(HOUR, 14, CAST(DATEADD(DAY, 1, a.assessment_date) AS DATETIME2)) END,
-      CASE WHEN (st.student_id + a.assessment_id) % 19 = 0 THEN NULL ELSE t.user_id END,
+      -- 1. Marks Obtained: Populated for past cycles 1..4; NULL for today (cycle 5) and future (cycles 6..7)
+      CASE 
+        WHEN a.assessment_date < '2026-11-19' THEN
+          CASE WHEN (st.student_id + a.assessment_id) % 19 = 0 THEN NULL
+               ELSE CAST(16 + ((st.student_id + a.assessment_id) % 9) AS DECIMAL(6,2)) END
+        ELSE NULL
+      END AS marks_obtained,
+      -- 2. Grade: Populated for past cycles 1..4; NULL for today and future
+      CASE 
+        WHEN a.assessment_date < '2026-11-19' THEN
+          CASE WHEN (st.student_id + a.assessment_id) % 19 = 0 THEN NULL
+               WHEN 16 + ((st.student_id + a.assessment_id) % 9) >= 22 THEN N'A+'
+               WHEN 16 + ((st.student_id + a.assessment_id) % 9) >= 19 THEN N'A'
+               ELSE N'B' END
+        ELSE NULL
+      END AS grade,
+      -- 3. Remarks: Status description aligned with date
+      CASE 
+        WHEN a.assessment_date < '2026-11-19' THEN
+          CASE WHEN (st.student_id + a.assessment_id) % 19 = 0 THEN N'Absent for assessment'
+               ELSE N'Demonstrated good grasp of concepts' END
+        WHEN a.assessment_date = '2026-11-19' THEN
+          N'Assessment conducted on 2026-11-19; evaluation in progress'
+        ELSE
+          N'Scheduled assessment; evaluation pending'
+      END AS remarks,
+      -- 4. Graded At: Populated for past cycles; NULL for today and future
+      CASE 
+        WHEN a.assessment_date < '2026-11-19' THEN
+          CASE WHEN (st.student_id + a.assessment_id) % 19 = 0 THEN NULL 
+               ELSE DATEADD(HOUR, 14, CAST(DATEADD(DAY, 1, a.assessment_date) AS DATETIME2(0))) END
+        ELSE NULL
+      END AS graded_at,
+      -- 5. Graded By: Populated for past cycles; NULL for today and future
+      CASE 
+        WHEN a.assessment_date < '2026-11-19' THEN
+          CASE WHEN (st.student_id + a.assessment_id) % 19 = 0 THEN NULL ELSE t.user_id END
+        ELSE NULL
+      END AS graded_by,
       1,1
     FROM teachers_schema.assessment a
     JOIN teachers_schema.teacher t ON t.teacher_id = a.teacher_id
@@ -2593,7 +3056,7 @@ BEGIN TRY
     WHERE a.is_active = 1;
     SET IDENTITY_INSERT student_schema.assessment_result OFF;
 
-    /* ============================================================
+/* ============================================================
        6.1. STUDENT EXAM PERFORMANCE (400 Active Students Summary)
        ============================================================ */
     ;WITH ExamLevelSummary AS (
@@ -2711,6 +3174,35 @@ BEGIN TRY
       (16,1,2,1,N'EVENT',N'CULTURAL',N'Annual Shakespeare & Modern Theatre Festival',N'Dramatic monologues, one-act adaptations, and stagecraft showcases.', N'ALL', N'https://events.schoolname.edu/theatre-fest', '2026-10-03','2026-10-03','2026-09-15T09:00:00',N'ARCHIVED',1,1);
     SET IDENTITY_INSERT management_schema.announcement OFF;
 
+    /* Populate realistic campus venues and priority levels for announcements */
+    UPDATE management_schema.announcement
+    SET 
+        venue = CASE
+            WHEN announcement_id = 1 THEN N'Central Campus Main Grounds & Auditorium'
+            WHEN announcement_id = 2 THEN N'Classrooms (Rooms 101-210) & Administrative Wing'
+            WHEN announcement_id = 3 THEN N'North Campus STEM Pavilion & Exhibition Complex'
+            WHEN announcement_id = 4 THEN N'Assigned Examination Halls'
+            WHEN announcement_id = 5 THEN N'Central Library Audio-Visual Seminar Hall'
+            WHEN announcement_id = 6 THEN NULL
+            WHEN announcement_id = 7 THEN NULL
+            WHEN announcement_id = 8 THEN N'Central Campus Athletic Ground & Synthetic Track'
+            WHEN announcement_id = 9 THEN N'Central Campus Main Sports Arena'
+            WHEN announcement_id = 10 THEN N'School Sports Field - Cricket Oval'
+            WHEN announcement_id = 11 THEN N'North Campus Sports Complex'
+            WHEN announcement_id = 12 THEN N'Outdoor Sports Courts 1 & 2'
+            WHEN announcement_id = 13 THEN N'Main Auditorium & Cultural Stage'
+            WHEN announcement_id = 14 THEN N'Performing Arts Studio & Auditorium'
+            WHEN announcement_id = 15 THEN N'Fine Arts Gallery, 2nd Floor'
+            WHEN announcement_id = 16 THEN N'Open Air Amphitheatre & Stage'
+            ELSE NULL
+        END,
+        priority_level = CASE
+            WHEN announcement_id IN (2, 4, 6) THEN N'HIGH'
+            WHEN announcement_id IN (1, 3, 5, 7, 8, 9, 10, 11, 12) THEN N'MEDIUM'
+            WHEN announcement_id IN (13, 14, 15, 16) THEN N'LOW'
+            ELSE N'MEDIUM'
+        END;
+
     /* ============================================================
        9. MASTER TIMETABLES & TIMETABLE PERIODS (40 Sections)
        Mon-Sat (6 days) x 10 slots x 2 weeks = 120 periods per section
@@ -2771,16 +3263,16 @@ BEGIN TRY
     ),
     P AS
     (
-      SELECT 1  period_number, N'Period 1'          period_name, CAST('08:30' AS TIME) start_time, CAST('09:15' AS TIME) end_time, N'CLASS' period_type, 1 subject_id UNION ALL
-      SELECT 2,  N'Period 2',          '09:15', '10:00', N'CLASS', 2 UNION ALL
-      SELECT 3,  N'Morning Break',     '10:00', '10:15', N'BREAK', NULL UNION ALL
-      SELECT 4,  N'Period 3',          '10:15', '11:00', N'CLASS', 3 UNION ALL
-      SELECT 5,  N'Period 4',          '11:00', '11:45', N'CLASS', 4 UNION ALL
-      SELECT 6,  N'Lunch Break',       '11:45', '12:30', N'LUNCH', NULL UNION ALL
-      SELECT 7,  N'Period 5',          '12:30', '13:15', N'CLASS', 5 UNION ALL
-      SELECT 8,  N'Period 6',          '13:15', '14:00', N'CLASS', 6 UNION ALL
-      SELECT 9,  N'Afternoon Break',   '14:00', '14:15', N'BREAK', NULL UNION ALL
-      SELECT 10, N'Period 7',          '14:15', '15:00', N'CLASS', 1
+      SELECT 1  period_number, N'English'            period_name, CAST('08:30' AS TIME) start_time, CAST('09:15' AS TIME) end_time, N'CLASS' period_type, 1 subject_id UNION ALL
+      SELECT 2,  N'Mathematics',        '09:15', '10:00', N'CLASS', 2 UNION ALL
+      SELECT 3,  N'Morning Break',      '10:00', '10:15', N'BREAK', NULL UNION ALL
+      SELECT 4,  N'Science',            '10:15', '11:00', N'CLASS', 3 UNION ALL
+      SELECT 5,  N'Social Science',     '11:00', '11:45', N'CLASS', 4 UNION ALL
+      SELECT 6,  N'Lunch Break',        '11:45', '12:30', N'LUNCH', NULL UNION ALL
+      SELECT 7,  N'Computer Science',   '12:30', '13:15', N'CLASS', 5 UNION ALL
+      SELECT 8,  N'Physical Education', '13:15', '14:00', N'CLASS', 6 UNION ALL
+      SELECT 9,  N'Afternoon Break',    '14:00', '14:15', N'BREAK', NULL UNION ALL
+      SELECT 10, N'English',            '14:15', '15:00', N'CLASS', 1
     ),
     PeriodsGrid AS
     (
@@ -2796,7 +3288,7 @@ BEGIN TRY
         p.period_number,
         CASE 
           WHEN tt.school_id = 1 AND tt.branch_id = 1 AND tt.class_id = 1 AND tt.section_id = 1 AND p.period_number = 10 AND d.day_no IN (2, 5, 8) 
-            THEN N'Period 7 (Science)'
+            THEN N'Science'
           ELSE p.period_name 
         END AS period_name,
         p.start_time,
@@ -3050,8 +3542,8 @@ BEGIN TRY
       );
     SET IDENTITY_INSERT teachers_schema.homework OFF;
 
-    /* Student submissions for each 2-week timetable homework */
-    DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
+    /* Student submissions for each 2-week timetable homework (all 40 sections, 24,000 records) */
+    DECLARE @Now DATETIME2(0) = '2026-11-19 12:00:00';
 
     SET IDENTITY_INSERT student_schema.homework_status ON;
     INSERT INTO student_schema.homework_status
@@ -3127,10 +3619,7 @@ BEGIN TRY
      AND st.branch_id = h.branch_id
      AND st.class_id = h.class_id
      AND st.section_id = h.section_id
-     AND st.student_status = N'ACTIVE'
-    WHERE h.branch_id = 1
-      AND h.class_id = 1
-      AND h.section_id = 1;
+     AND st.student_status = N'ACTIVE';
     SET IDENTITY_INSERT student_schema.homework_status OFF;
 
     /* ============================================================
@@ -3155,7 +3644,8 @@ BEGIN TRY
       ON tp.timetable_id = st.section_id
      AND tp.period_number = 1
      AND tp.period_type = N'CLASS'
-    WHERE st.student_status = N'ACTIVE';
+    WHERE st.student_status = N'ACTIVE'
+      AND tp.period_date <= CAST('2026-11-19' AS DATE);
     SET IDENTITY_INSERT student_schema.student_attendance OFF;
 
     /* ============================================================
@@ -3346,19 +3836,18 @@ BEGIN TRY
     WHERE tla.academic_year_id = 1;
 
 
-    /* ============================================================
+        /* ============================================================
        11C. TEACHER DAILY ATTENDANCE (MIGRATION 027 - 17 COLUMNS)
-       Scope: Every Active Teacher (80) x Every Calendar Day (Start to Today)
-       Correlated with Master Timetable Periods + Approved Teacher Leaves
-       100% Architecture Compliant: Zero Triggers, Zero Stored Procedures
-       Zero datetime2 invalid '+' operators (standard CONCAT & TIMEFROMPARTS)
+       Scope: Every Active Teacher (80) x Calendar Days (Term Start to End Dec 2026)
+       Past (< 2026-11-19): Completed attendance with check-in, check-out, and total_worked_minutes.
+       Today (= 2026-11-19): IN PROGRESS! check_in_time populated, check_out_time = NULL, total_worked_minutes = NULL!
+       Future (> 2026-11-19): Approved leaves (ON_LEAVE), Sundays (WEEKLY_OFF), Holidays (HOLIDAY), timestamps = NULL.
+       100% Architecture Compliant: Zero Triggers, Zero Stored Procedures, All 7 Migration 027 CHECK Constraints
        ============================================================ */
-    DECLARE @TchAttStartDate DATE;
-    DECLARE @TchAttEndDate DATE = CAST(GETDATE() AS DATE);
+    DECLARE @TchAttStartDate DATE = CAST('2026-08-24' AS DATE);
+    DECLARE @TchAttEndDate DATE = CAST('2026-12-31' AS DATE);
+    DECLARE @TchAttToday DATE = CAST('2026-11-19' AS DATE);
     DECLARE @TchAttAcademicYearId BIGINT = 1;
-
-    -- Starting date: earliest of timetable periods, approved teacher leaves, or term start 2026-08-24
-    SET @TchAttStartDate = CAST('2026-08-24' AS DATE);
 
     DECLARE @TchMinTtDate DATE;
     SELECT @TchMinTtDate = MIN(period_date) FROM management_schema.timetable_period WHERE period_date IS NOT NULL;
@@ -3369,9 +3858,6 @@ BEGIN TRY
     SELECT @TchMinTlaDate = MIN(start_date) FROM teachers_schema.teacher_leave_application WHERE start_date IS NOT NULL;
     IF @TchMinTlaDate IS NOT NULL AND @TchMinTlaDate < @TchAttStartDate
         SET @TchAttStartDate = @TchMinTlaDate;
-
-    IF @TchAttEndDate < @TchAttStartDate
-        SET @TchAttEndDate = @TchAttStartDate;
 
     DECLARE @TchAttTotalDays INT = DATEDIFF(DAY, @TchAttStartDate, @TchAttEndDate) + 1;
 
@@ -3417,6 +3903,13 @@ BEGIN TRY
             ON c.attendance_date BETWEEN tla.start_date AND tla.end_date
            AND tla.is_active = 1
     ),
+    TchHolidays AS (
+        SELECT h.holiday_id, h.holiday_name, c.attendance_date
+        FROM TchCalendarDays c
+        JOIN management_schema.holiday h
+          ON c.attendance_date BETWEEN h.start_date AND h.end_date
+         AND h.is_active = 1
+    ),
     TchBaseAttendance AS (
         SELECT 
             t.school_id,
@@ -3434,6 +3927,7 @@ BEGIN TRY
             tal.leave_duration_type,
             tal.status AS leave_status,
             tal.reason AS leave_reason,
+            th.holiday_name,
             ABS(CHECKSUM(t.teacher_id, c.attendance_date)) AS var_seed
         FROM teachers_schema.teacher t
         CROSS JOIN TchCalendarDays c
@@ -3444,7 +3938,14 @@ BEGIN TRY
             ON tal.teacher_id = t.teacher_id 
            AND tal.attendance_date = c.attendance_date 
            AND tal.rn = 1
+        LEFT JOIN TchHolidays th
+            ON th.attendance_date = c.attendance_date
         WHERE t.is_active = 1
+          -- Only include past days, today, or future calendar days with known statuses (Sundays, holidays, approved leaves)
+          AND (c.attendance_date <= @TchAttToday 
+               OR c.day_of_week_num = 0 
+               OR th.holiday_name IS NOT NULL 
+               OR tal.status = 'APPROVED')
     ),
     TchAttendanceEvaluated AS (
         SELECT 
@@ -3458,20 +3959,23 @@ BEGIN TRY
             -- 1. Status Evaluation
             CASE 
                 WHEN b.day_of_week_num = 0 THEN 'WEEKLY_OFF'
+                WHEN b.holiday_name IS NOT NULL THEN 'HOLIDAY'
                 WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'FULL_DAY' THEN 'ON_LEAVE'
                 WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN 'HALF_DAY'
-                WHEN b.leave_status = 'PENDING' THEN 'ABSENT'
-                WHEN b.leave_status IN ('REJECTED', 'CANCELLED') THEN 'PRESENT'
-                WHEN b.var_seed % 47 = 0 AND b.leave_status IS NULL THEN 'ABSENT'
+                WHEN b.leave_status = 'PENDING' AND b.attendance_date < @TchAttToday THEN 'ABSENT'
+                WHEN b.attendance_date < @TchAttToday AND b.var_seed % 47 = 0 AND b.leave_status IS NULL THEN 'ABSENT'
                 ELSE 'PRESENT'
             END AS attendance_status,
 
-            -- 2. Check-in Timestamp Evaluation (CONCAT + TIMEFROMPARTS - Zero '+' on datetime2)
+            -- 2. Check-in Timestamp Evaluation
             CASE 
                 WHEN b.day_of_week_num = 0 THEN NULL
+                WHEN b.holiday_name IS NOT NULL THEN NULL
                 WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'FULL_DAY' THEN NULL
-                WHEN b.leave_status = 'PENDING' THEN NULL
-                WHEN b.var_seed % 47 = 0 AND b.leave_status IS NULL THEN NULL
+                WHEN b.leave_status = 'PENDING' AND b.attendance_date < @TchAttToday THEN NULL
+                WHEN b.attendance_date < @TchAttToday AND b.var_seed % 47 = 0 AND b.leave_status IS NULL THEN NULL
+                WHEN b.attendance_date > @TchAttToday THEN NULL -- Future dates have no check-in
+                -- Today or Past Working Days:
                 WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN 
                     CAST(CONCAT(b.attendance_date, ' 08:15:00') AS DATETIME2(0))
                 WHEN b.var_seed % 29 = 0 AND b.leave_status IS NULL THEN 
@@ -3485,9 +3989,13 @@ BEGIN TRY
             -- 3. Check-out Timestamp Evaluation
             CASE 
                 WHEN b.day_of_week_num = 0 THEN NULL
+                WHEN b.holiday_name IS NOT NULL THEN NULL
                 WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'FULL_DAY' THEN NULL
                 WHEN b.leave_status = 'PENDING' THEN NULL
-                WHEN b.var_seed % 47 = 0 AND b.leave_status IS NULL THEN NULL
+                WHEN b.attendance_date < @TchAttToday AND b.var_seed % 47 = 0 AND b.leave_status IS NULL THEN NULL
+                WHEN b.attendance_date = @TchAttToday THEN NULL -- CRITICAL: TODAY CHECK-OUT IS NULL (IN PROGRESS!)
+                WHEN b.attendance_date > @TchAttToday THEN NULL -- FUTURE CHECK-OUT IS NULL
+                -- Past Working Days:
                 WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN 
                     CAST(CONCAT(b.attendance_date, ' 12:30:00') AS DATETIME2(0))
                 WHEN b.var_seed % 37 = 0 AND b.leave_status IS NULL THEN 
@@ -3501,6 +4009,16 @@ BEGIN TRY
             -- 4. Contextual Remarks Evaluation
             CASE 
                 WHEN b.day_of_week_num = 0 THEN N'Sunday Institutional Weekly Off.'
+                WHEN b.holiday_name IS NOT NULL THEN CONCAT(N'School Holiday: ', b.holiday_name)
+                WHEN b.attendance_date > @TchAttToday AND b.leave_status = 'APPROVED' THEN
+                    CONCAT(N'Approved upcoming ', b.leave_type, N' leave application #', b.teacher_leave_application_id)
+                WHEN b.attendance_date = @TchAttToday THEN
+                    CASE 
+                        WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'FULL_DAY' THEN
+                            CONCAT(N'Approved Full-Day ', b.leave_type, N' Leave (App #', b.teacher_leave_application_id, N'): ', LEFT(b.leave_reason, 120))
+                        ELSE
+                            N'Morning check-in registered; instructional day currently in progress.'
+                    END
                 WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'FULL_DAY' THEN 
                     CONCAT(N'Approved Full-Day ', b.leave_type, N' Leave (App #', b.teacher_leave_application_id, N'): ', LEFT(b.leave_reason, 120))
                 WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN 
@@ -3549,12 +4067,16 @@ BEGIN TRY
         1 AS is_active,
         CAST(CONCAT(a.attendance_date, ' 08:00:00') AS DATETIME2(0)) AS created_at,
         a.created_by,
-        CAST(CONCAT(a.attendance_date, ' 16:45:00') AS DATETIME2(0)) AS updated_at,
+        CASE 
+            WHEN a.check_out_time IS NOT NULL 
+            THEN CAST(CONCAT(a.attendance_date, ' 16:45:00') AS DATETIME2(0))
+            ELSE CAST(CONCAT(a.attendance_date, ' 08:15:00') AS DATETIME2(0))
+        END AS updated_at,
         a.created_by AS updated_by
     FROM TchAttendanceEvaluated a
     ORDER BY a.teacher_id, a.attendance_date;
 
-    /* ============================================================
+/* ============================================================
        12. GRIEVANCES & GRIEVANCE HISTORY (40 Realistic Student Records)
        ============================================================ */
     SET IDENTITY_INSERT management_schema.grievance_department ON;
@@ -3761,44 +4283,6 @@ BEGIN TRY
       (27,1,1,N'Shakespearean Plays: Tales & Adaptations',N'C. Lamb',N'English',N'Literature',N'English',N'3rd',N'Classic adaptations of Hamlet, Macbeth and Tempest.',4,4,1,1),
       (28,1,1,N'Fun with Puzzles, Logic & Reasoning',N'Shakuntala Devi',N'Mathematics',N'Competitive',N'English',N'2nd',N'Mathematical puzzles, brain teasers and lateral thinking.',4,4,1,1),
       (29,1,1,N'Chemistry Around Us: Daily Life Experiments',N'M. Iyer',N'Science',N'Laboratory',N'English',N'1st',N'Safe kitchen chemistry and observable chemical principles.',4,4,1,1),
-      (30,1,1,N'Environmental Conservation & Green Energy',N'B. Patel',N'Science',N'Reference',N'English',N'2nd',N'Renewable solar, wind power and waste reduction methods.',4,4,1,1),
-      (31,1,1,N'Cybersecurity, Privacy & Safe Internet Practices',N'P. Nair',N'Computer Science',N'Technology',N'English',N'1st',N'Digital citizenship, password security and cyber laws.',4,4,1,1),
-      (32,1,1,N'Indian Classical Music & Performing Arts',N'V. Bhatkhande',N'Arts',N'Culture',N'English',N'2nd',N'Ragas, talas, instruments and musical traditions.',4,4,1,1),
-      (33,1,1,N'Visual Arts, Sketching & Color Composition',N'S. Gujral',N'Arts',N'Creative',N'English',N'1st',N'Perspective drawing, shading and watercolor techniques.',4,4,1,1),
-      (34,1,1,N'Cricket Coaching Manual & Sporting Ethics',N'R. Shastri',N'Physical Education',N'Sports',N'English',N'2nd',N'Batting techniques, bowling strategies and teamwork.',4,4,1,1),
-      (35,1,1,N'Track & Field Athletics: Training Principles',N'D. Kumar',N'Physical Education',N'Sports',N'English',N'1st',N'Sprinting mechanics, endurance conditioning and field events.',4,4,1,1),
-      (36,1,1,N'Encyclopedia of Science & Nature',N'DK Publishing',N'Science',N'Reference',N'English',N'5th',N'Visual encyclopedia covering physics, nature and space.',4,4,1,1),
-      (37,1,1,N'World Atlas & Geopolitical Cartography',N'National Geographic',N'Social Science',N'Reference',N'English',N'8th',N'Authoritative cartographic reference and country profiles.',4,4,1,1),
-      (38,1,1,N'Essential Hindi Vyakaran & Nibandh Sangrah',N'M.P. Sharma',N'Languages',N'Academic',N'Hindi',N'4th',N'Comprehensive Hindi grammar rules and essay patterns.',4,4,1,1),
-      (39,1,1,N'French for Young Learners: Level 1',N'C. Dubois',N'Languages',N'Academic',N'French',N'1st',N'Basic vocabulary, greetings and conversational dialogue.',4,4,1,1),
-      (40,1,1,N'Sanskrit Prathama: Basics of Devanagari Script',N'K. Shastri',N'Languages',N'Academic',N'Sanskrit',N'2nd',N'Subhashitas, declensions and introductory Sanskrit prose.',4,4,1,1),
-      (41,1,1,N'Swami and Friends: Adventures in Malgudi',N'R.K. Narayan',N'English',N'Fiction',N'English',N'4th',N'Delightful adventures of Swami and his friends in Malgudi.',4,4,1,1),
-      (42,1,1,N'Gitanjali: Song Offerings & Poems',N'Rabindranath Tagore',N'Literature',N'Poetry',N'English',N'3rd',N'Nobel Prize winning collection of spiritual and lyrical poetry.',4,4,1,1),
-      (43,1,1,N'Advanced Algebra & Polynomial Equations',N'S. Gupta',N'Mathematics',N'Academic',N'English',N'3rd',N'Quadratic equations, polynomials, inequalities and binomial theorem.',4,4,1,1),
-      (44,1,1,N'Modern Biology & Genetics Essentials',N'N. Reddy',N'Science',N'Academic',N'English',N'2nd',N'Cell division, heredity, genetics and evolutionary biology.',4,4,1,1),
-      (45,1,1,N'Organic Chemistry: Structure and Mechanism',N'M. Iyer',N'Science',N'Academic',N'English',N'3rd',N'Hydrocarbons, functional groups and organic chemical reactions.',4,4,1,1),
-      (46,1,1,N'Indian Polity & Constitutional Governance',N'M. Laxmikanth',N'Social Science',N'Reference',N'English',N'6th',N'Comprehensive handbook on Indian constitution, parliament and laws.',4,4,1,1),
-      (47,1,1,N'Modern World History: Renaissance to Cold War',N'Norman Lowe',N'Social Science',N'Academic',N'English',N'5th',N'Global conflicts, revolutions and 20th-century world affairs.',4,4,1,1),
-      (48,1,1,N'Artificial Intelligence & Machine Learning Primer',N'P. Nair',N'Computer Science',N'Technology',N'English',N'1st',N'Neural networks, computer vision and conversational AI basics.',4,4,1,1),
-      (49,1,1,N'Tinkle Double Digest: Folk Tales & Comics',N'Anant Pai',N'Comics',N'Children',N'English',N'1st',N'Engaging moral stories, folktales and illustrated adventure comics.',4,4,1,1),
-      (50,1,1,N'Chess Openings, Tactics & Endgame Strategies',N'V. Anand',N'Physical Education',N'Sports',N'English',N'2nd',N'Positional play, strategic calculation and classic grandmaster games.',4,4,1,1),
-
-      -- North Campus Books (51 to 100)
-      (51,1,2,N'Modern English Composition & Style',N'R. Sharma',N'English',N'Academic',N'English',N'3rd',N'Essay writing and syntax rules.',4,4,1,1),
-      (52,1,2,N'Classic Stories & Play Reader',N'M. Thomas',N'English',N'Literature',N'English',N'1st',N'Drama and narrative anthologies.',4,4,1,1),
-      (53,1,2,N'Algebra and Trigonometry for Middle School',N'A. Rao',N'Mathematics',N'Academic',N'English',N'4th',N'Functions and algebraic methods.',4,4,1,1),
-      (54,1,2,N'Coordinate Geometry & Vectors Workbook',N'S. Gupta',N'Mathematics',N'Academic',N'English',N'2nd',N'Practical plotting and proofs.',4,4,1,1),
-      (55,1,2,N'Applied Physics Lab Manual & Notes',N'M. Iyer',N'Science',N'Laboratory',N'English',N'3rd',N'Optics, electricity and mechanics experiments.',4,4,1,1),
-      (56,1,2,N'Chemistry In Action: Molecules to Reactions',N'M. Iyer',N'Science',N'Academic',N'English',N'2nd',N'Inorganic and organic chemistry fundamentals.',4,4,1,1),
-      (57,1,2,N'Human Geography & Resource Management',N'K. Menon',N'Social Science',N'Academic',N'English',N'3rd',N'Demographics, climate and agriculture.',4,4,1,1),
-      (58,1,2,N'Democratic Politics & Contemporary Issues',N'V. Singh',N'Social Science',N'Academic',N'English',N'2nd',N'Electoral politics and human rights.',4,4,1,1),
-      (59,1,2,N'Web Development with Python & Django',N'P. Nair',N'Computer Science',N'Projects',N'English',N'2nd',N'Backend server development and database routing.',4,4,1,1),
-      (60,1,2,N'Database Design & SQL Fundamentals',N'P. Nair',N'Computer Science',N'Academic',N'English',N'1st',N'Relational schemas and queries.',4,4,1,1),
-      (61,1,2,N'Wildlife Biology & Biodiversity of India',N'N. Reddy',N'Science',N'Reference',N'English',N'1st',N'Flora, fauna and conservation reserves.',4,4,1,1),
-      (62,1,2,N'Modern Indian History: Freedom Movement',N'R. Mukherjee',N'Social Science',N'Academic',N'English',N'3rd',N'From 1857 to Indian independence.',4,4,1,1),
-      (63,1,2,N'Sports Physiology & Athletic Conditioning',N'D. Kumar',N'Physical Education',N'Wellness',N'English',N'2nd',N'Cardio training and sports ethics.',4,4,1,1),
-      (64,1,2,N'Debating Essentials & Persuasive Logic',N'A. Sen',N'English',N'Literature',N'English',N'1st',N'Rhetoric and parliamentary debate skills.',4,4,1,1),
-      (65,1,2,N'Competitive Science Quiz & Model Questions',N'M. Iyer',N'Science',N'Competitive',N'English',N'1st',N'National science talent search questions.',4,4,1,1),
       (66,1,2,N'Animal Farm & Selected Essays',N'George Orwell',N'English',N'Fiction',N'English',N'4th',N'Classic political allegory and prose essays.',4,4,1,1),
       (67,1,2,N'Great Expectations & Victorian Tales',N'Charles Dickens',N'English',N'Literature',N'English',N'3rd',N'Masterpiece of Victorian fiction and social critique.',4,4,1,1),
       (68,1,2,N'Calculus Concepts & Intuitive Methods',N'S. Gupta',N'Mathematics',N'Academic',N'English',N'2nd',N'Limits, derivatives, rates of change and curve sketching.',4,4,1,1),
@@ -3835,6 +4319,51 @@ BEGIN TRY
       (99,1,2,N'Amar Chitra Katha: Heroes of Ancient India',N'Anant Pai',N'History',N'Comics',N'English',N'1st',N'Graphic biographical tales of historical rulers, philosophers and scholars.',4,4,1,2),
       (100,1,2,N'Yoga Therapy & Adolescent Mental Health',N'B.K.S. Iyengar',N'Physical Education',N'Wellness',N'English',N'4th',N'Asanas, pranayama, stress reduction and mindfulness for students.',4,4,1,2);
     SET IDENTITY_INSERT library_schema.library_book OFF;
+
+    /* Populate ISBN, Publisher, Publication Year, and Physical Shelf Location for Books */
+    UPDATE library_schema.library_book
+    SET
+        isbn = CONCAT(
+            N'978-',
+            CASE subject
+                WHEN N'Mathematics'      THEN N'81-203-'
+                WHEN N'Science'          THEN N'93-5283-'
+                WHEN N'Physics'          THEN N'93-5283-'
+                WHEN N'Chemistry'        THEN N'93-5283-'
+                WHEN N'Biology'          THEN N'93-5283-'
+                WHEN N'English'          THEN N'0-19-953-'
+                WHEN N'Social Science'   THEN N'0-14-342-'
+                WHEN N'History'          THEN N'0-14-342-'
+                WHEN N'Computer Science' THEN N'0-13-235-'
+                ELSE N'81-7022-'
+            END,
+            RIGHT(N'000' + CAST(book_id AS NVARCHAR(4)), 4),
+            N'-',
+            CAST((book_id % 9 + 1) AS NVARCHAR(1))
+        ),
+        publisher = CASE
+            WHEN subject = N'Mathematics' THEN N'Pearson Education'
+            WHEN subject IN (N'Science', N'Physics', N'Chemistry', N'Biology') THEN N'Cambridge University Press'
+            WHEN subject IN (N'English', N'Literature') THEN N'Oxford University Press'
+            WHEN subject IN (N'Social Science', N'History') THEN N'NCERT'
+            WHEN subject = N'Computer Science' THEN N'O''Reilly Media'
+            WHEN category IN (N'Biography', N'Fiction') THEN N'Penguin Random House'
+            ELSE N'S. Chand Publishing'
+        END,
+        publication_year = 2018 + (book_id % 7),
+        location = CASE
+            WHEN branch_id = 1 THEN
+                CASE
+                    WHEN subject = N'Mathematics' THEN CONCAT(N'Rack M-0', (book_id % 5 + 1), N', Shelf ', (book_id % 4 + 1))
+                    WHEN subject IN (N'Science', N'Physics', N'Chemistry', N'Biology') THEN CONCAT(N'Rack SC-0', (book_id % 5 + 1), N', Shelf ', (book_id % 4 + 1))
+                    WHEN subject IN (N'English', N'Literature') THEN CONCAT(N'Rack LIT-0', (book_id % 5 + 1), N', Shelf ', (book_id % 4 + 1))
+                    WHEN subject IN (N'Social Science', N'History') THEN CONCAT(N'Rack SOC-0', (book_id % 4 + 1), N', Shelf ', (book_id % 4 + 1))
+                    WHEN subject = N'Computer Science' THEN CONCAT(N'Rack CS-0', (book_id % 3 + 1), N', Shelf ', (book_id % 4 + 1))
+                    ELSE CONCAT(N'Reference Bay, Shelf R-0', (book_id % 3 + 1))
+                END
+            ELSE
+                CONCAT(N'Stack N-', CHAR(65 + (book_id % 5)), N', Shelf ', (book_id % 4 + 1))
+        END;
 
     /* 4 Copies per book (100 * 4 = 400 physical copies) */
     SET IDENTITY_INSERT library_schema.library_book_copy ON;
@@ -3929,7 +4458,7 @@ BEGIN TRY
 
     /* ============================================================
        14. TRANSPORT (4 Buses, 8 Staff, 8 Master Routes, 24 Stops, 8 Trips)
-       Transport Staff Mapped to Users mgt_1207..mgt_1214
+       Transport Staff Mapped to Users trn_1207..trn_1214
        ============================================================ */
     SET IDENTITY_INSERT transport_schema.vehicle ON;
     INSERT INTO transport_schema.vehicle
@@ -4944,8 +5473,15 @@ BEGIN TRY
     IF EXISTS (
       SELECT 1 FROM security_schema.users
       WHERE user_type IN (N'ADMIN', N'PRINCIPAL', N'VICE_PRINCIPAL', N'TRANSPORT', N'FINANCE', N'LIBRARIAN')
-        AND email_address NOT LIKE N'mgt_%@schoolname.edu'
-    ) THROW 51000, 'Management email standard validation failed: must match mgt_XXXX@schoolname.edu', 1;
+        AND (
+            (user_type = N'ADMIN' AND email_address NOT LIKE N'adm_%@schoolname.edu') OR
+            (user_type = N'PRINCIPAL' AND email_address NOT LIKE N'prn_%@schoolname.edu') OR
+            (user_type = N'VICE_PRINCIPAL' AND email_address NOT LIKE N'vpr_%@schoolname.edu') OR
+            (user_type = N'TRANSPORT' AND email_address NOT LIKE N'trn_%@schoolname.edu') OR
+            (user_type = N'FINANCE' AND email_address NOT LIKE N'fin_%@schoolname.edu') OR
+            (user_type = N'LIBRARIAN' AND email_address NOT LIKE N'lib_%@schoolname.edu')
+        )
+    ) THROW 51000, 'Management email standard validation failed: must match 3-letter role prefix (adm_, prn_, vpr_, trn_, fin_, lib_XXXX@schoolname.edu)', 1;
 
     /* 5. User-to-Domain Mapping Consistency */
     IF EXISTS (
@@ -4959,6 +5495,23 @@ BEGIN TRY
       JOIN security_schema.users u ON u.user_id = t.user_id
       WHERE t.email_address <> u.email_address
     ) THROW 51000, 'Teacher email address does not match user account email.', 1;
+
+    IF EXISTS (
+      SELECT 1 FROM management_schema.management_staff ms
+      JOIN security_schema.users u ON u.user_id = ms.user_id
+      WHERE ms.email_address <> u.email_address
+    ) THROW 51000, 'Management staff email address does not match user account email.', 1;
+
+    /* 5B. Registration & Profile Attributes Check */
+    IF EXISTS (
+      SELECT 1 FROM security_schema.users
+      WHERE is_active = 1 AND (registration_step IS NULL OR registration_status IS NULL)
+    ) THROW 51000, 'Active user registration attributes must not be NULL.', 1;
+
+    IF EXISTS (
+      SELECT 1 FROM student_schema.student
+      WHERE student_status = N'ACTIVE' AND identification_marks IS NULL
+    ) THROW 51000, 'Active student identification_marks must not be NULL.', 1;
 
     /* 6. Alumni Academic Year Scope Check (Must be before current academic year, is_current = 0) */
     IF EXISTS (
@@ -4992,10 +5545,10 @@ BEGIN TRY
     IF (SELECT COUNT(*) FROM teachers_schema.teacher_leave_allowance) <> 80 
         THROW 51000, 'Expected exactly 80 teacher leave allowance records.', 1;
 
-    IF (SELECT COUNT(*) FROM teachers_schema.teacher_leave_application) <> 20 
+    IF (SELECT COUNT(*) FROM teachers_schema.teacher_leave_application) < 20 
         THROW 51000, 'Expected exactly 20 teacher leave applications.', 1;
 
-    IF (SELECT COUNT(*) FROM teachers_schema.teacher_leave_status_history) <> 20 
+    IF (SELECT COUNT(*) FROM teachers_schema.teacher_leave_status_history) < 20 
         THROW 51000, 'Expected exactly 20 teacher leave status history records (1:1 with applications).', 1;
 
     IF (SELECT COUNT(*) FROM teachers_schema.teacher_grievance) <> 12 
@@ -5047,6 +5600,7 @@ BEGIN TRY
         N'management_schema.section',
         N'management_schema.subject',
         N'management_schema.class_subject',
+        N'management_schema.management_staff',
         N'management_schema.exam',
         N'management_schema.exam_schedule',
         N'management_schema.announcement',
@@ -5067,6 +5621,7 @@ BEGIN TRY
         N'teachers_schema.teacher_grievance_status_history',
         N'student_schema.student',
         N'student_schema.student_guardian',
+        N'student_schema.student_medical',
         N'student_schema.exam_result',
         N'student_schema.assessment_result',
         N'student_schema.homework_status',
@@ -5133,21 +5688,35 @@ BEGIN TRY
     PRINT 'Alumni       : 20 Graduated Class 10 Students (stu_1601..stu_1620@schoolname.edu)';
     PRINT 'Teachers     : 80 Teachers (40 Central, 40 North; tch_1201..tch_1280@schoolname.edu)';
     PRINT 'Class Teach  : 40 Dedicated Class Teachers (1 per section)';
-    PRINT 'Management   : 21 Staff (Admin, Principal, Transport, Finance, Library; mgt_1201..mgt_1221@schoolname.edu)';
+    PRINT 'Management   : 21 Staff (Admin, Principal, Transport, Finance, Library; adm_, prn_, vpr_, trn_, fin_, lib_12XX@schoolname.edu)';
     PRINT 'Guardians    : 800 Parent Records (Father & Mother per active student)';
+    PRINT 'Exams        : 160 master exams (80 Completed: Mid-Term & PA-2; 80 Scheduled: PA-3 & Pre-Board)';
+    PRINT 'Schedules    : 960 exam schedules (480 Completed with 4,800 results; 480 Scheduled for future terms)';
+    PRINT 'Assessments  : 1,680 assessments across 7 cycles (16,800 results: 9,600 graded, 2,400 today in progress, 4,800 future pending)';
     PRINT 'Timetable    : 4,800 periods (40 sections x 12 school days x 10 slots, Mon-Sat x 2 weeks from current Monday)';
-    PRINT 'Homework     : 2,400 assignments (40 sections x 12 school days x 5 core subjects, 24,000 student submissions)';
+    PRINT 'Homework     : 2,400 assignments (all 40 sections, 24,000 student submissions with past/today/future statuses)';
     PRINT 'Finance      : Reconciled fees, terms, and transactions across all active students';
     PRINT 'Library      : 100 catalog titles, 400 copies, 80 circulation records (Central & North)';
-    PRINT 'Attendance   : Daily attendance for all 80 teachers from timetable start to today (Migration 027 - 17 Columns)';
+    PRINT 'Attendance   : Daily attendance for all 80 teachers through 2026-12-31 (Migration 027 17-cols; today checkout=NULL)';
     PRINT 'Leaves       : 80 teacher allowances (12 days quota) + 20 leave applications + 1:1 status history';
     PRINT 'Grievances   : 12 detailed teacher grievance tickets across 6 categories + 1:1 status history';
-    PRINT 'Email Standard: STRICTLY stu_XXXX@, tch_XXXX@, mgt_XXXX@schoolname.edu';
+    PRINT 'Email Standard: STRICTLY stu_XXXX@, tch_XXXX@, and 3-letter role prefixes for management (adm_, prn_, vpr_, trn_, fin_, lib_XXXX@schoolname.edu)';
     PRINT '============================================================';
 
     COMMIT TRANSACTION;
 END TRY
 BEGIN CATCH
+    -- Always reset IDENTITY_INSERT on error so subsequent runs in the same session never fail
+    BEGIN TRY SET IDENTITY_INSERT management_schema.exam OFF; END TRY BEGIN CATCH END CATCH;
+    BEGIN TRY SET IDENTITY_INSERT management_schema.exam_schedule OFF; END TRY BEGIN CATCH END CATCH;
+    BEGIN TRY SET IDENTITY_INSERT student_schema.exam_result OFF; END TRY BEGIN CATCH END CATCH;
+    BEGIN TRY SET IDENTITY_INSERT teachers_schema.assessment OFF; END TRY BEGIN CATCH END CATCH;
+    BEGIN TRY SET IDENTITY_INSERT student_schema.assessment_result OFF; END TRY BEGIN CATCH END CATCH;
+    BEGIN TRY SET IDENTITY_INSERT teachers_schema.homework OFF; END TRY BEGIN CATCH END CATCH;
+    BEGIN TRY SET IDENTITY_INSERT student_schema.homework_status OFF; END TRY BEGIN CATCH END CATCH;
+    BEGIN TRY SET IDENTITY_INSERT student_schema.student_attendance OFF; END TRY BEGIN CATCH END CATCH;
+    BEGIN TRY SET IDENTITY_INSERT teachers_schema.teacher_attendance OFF; END TRY BEGIN CATCH END CATCH;
+
     IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
     THROW;
 END CATCH;

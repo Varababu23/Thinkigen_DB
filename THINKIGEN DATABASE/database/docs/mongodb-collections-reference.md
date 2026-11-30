@@ -771,10 +771,14 @@ db.createCollection("class_subject_syllabus", {
 **Indexes**
 
 - `uq_learning_resource_resource_id` — `{ resource_id: 1 }` [unique]
-- `ix_learning_resource_topic_lookup` — `{ school_id: 1, branch_id: 1, academic_year_id: 1, class_id: 1, section_id: 1, subject_id: 1, topic_id: 1, resource_type: 1, source_type: 1, status: 1, updated_at: -1 }`
-- `ix_learning_resource_subject_lookup` — `{ school_id: 1, branch_id: 1, academic_year_id: 1, class_id: 1, section_id: 1, subject_id: 1, resource_type: 1, source_type: 1, status: 1 }`
-- `uq_learning_resource_current_teacher_note` — `{ school_id: 1, branch_id: 1, academic_year_id: 1, class_id: 1, section_id: 1, subject_id: 1, topic_id: 1, source_type: 1 }` [unique]
-- `uq_learning_resource_current_compass_note` — `{ school_id: 1, branch_id: 1, academic_year_id: 1, class_id: 1, section_id: 1, subject_id: 1, topic_id: 1, source_type: 1 }` [unique]
+- `ix_learning_resource_topic_lookup` — `{ school_id: 1, branch_id: 1, academic_year_id: 1, class_id: 1, section_id: 1, subject_id: 1, syllabus_version: 1, chapter_id: 1, topic_id: 1, resource_type: 1, source_type: 1, status: 1, updated_at: -1 }`
+- `ix_learning_resource_subject_lookup` — `{ school_id: 1, branch_id: 1, academic_year_id: 1, class_id: 1, section_id: 1, subject_id: 1, syllabus_version: 1, resource_type: 1, source_type: 1, status: 1 }`
+- `uq_learning_resource_current_teacher_note` — `{ school_id: 1, branch_id: 1, academic_year_id: 1, class_id: 1, section_id: 1, subject_id: 1, syllabus_version: 1, chapter_id: 1, topic_id: 1, source_type: 1 }` [unique]
+- `uq_learning_resource_current_compass_note` — `{ school_id: 1, branch_id: 1, academic_year_id: 1, class_id: 1, section_id: 1, subject_id: 1, syllabus_version: 1, chapter_id: 1, topic_id: 1, source_type: 1 }` [unique]
+- `uq_learning_resource_s3_object` — `{ "storage_reference.provider": 1, "storage_reference.bucket": 1, "storage_reference.object_key": 1 }` [unique]
+- `ix_learning_resource_teacher_id` — `{ teacher_id: 1, status: 1 }`
+- `ix_learning_resource_lesson_plan_id` — `{ lesson_plan_id: 1 }`
+- `ix_learning_resource_timetable_period_id` — `{ timetable_period_id: 1 }`
 
 **Validation script**
 
@@ -860,8 +864,12 @@ db.createCollection("learning_resource", {
                     },
                     created_at: { bsonType: "date" },
                     updated_at: { bsonType: "date" },
-                    created_by: { bsonType: ["string", "null"], maxLength: 128 },
-                    updated_by: { bsonType: ["string", "null"], maxLength: 128 }
+                    created_by: { bsonType: ["int", "long", "string", "null"] },
+                    updated_by: { bsonType: ["int", "long", "string", "null"] },
+                    lesson_plan_id: { bsonType: ["int", "long", "string", "null"] },
+                    timetable_period_id: { bsonType: ["int", "long", "null"], minimum: 1 },
+                    teacher_id: { bsonType: ["int", "long", "null"], minimum: 1 },
+                    period_number: { bsonType: ["int", "long", "null"], minimum: 1, maximum: 12 }
                 },
                 anyOf: [
                     {
@@ -869,14 +877,14 @@ db.createCollection("learning_resource", {
                             resource_type: { enum: ["VIDEO"] },
                             source_type: { enum: ["TEACHER"] }
                         },
-                        required: ["description", "duration_seconds", "storage_reference"]
+                        required: ["description", "duration_seconds", "storage_reference", "teacher_id", "lesson_plan_id", "timetable_period_id", "period_number"]
                     },
                     {
                         properties: {
                             resource_type: { enum: ["NOTE"] },
                             source_type: { enum: ["TEACHER"] }
                         },
-                        required: ["storage_reference"]
+                        required: ["storage_reference", "teacher_id", "lesson_plan_id", "timetable_period_id", "period_number"]
                     },
                     {
                         properties: {

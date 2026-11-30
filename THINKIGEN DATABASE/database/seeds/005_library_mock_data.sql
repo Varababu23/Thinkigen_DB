@@ -258,6 +258,52 @@ BEGIN TRY
     SET IDENTITY_INSERT library_schema.library_book OFF;
     PRINT N'Inserted 200 catalog titles.';
 
+    PRINT N'Updating catalog metadata (ISBN, publisher, publication year, shelf location)...';
+    UPDATE library_schema.library_book
+    SET
+        isbn = CONCAT(
+            N'978-',
+            CASE subject
+                WHEN N'Mathematics'      THEN N'81-203-'
+                WHEN N'Science'          THEN N'93-5283-'
+                WHEN N'Physics'          THEN N'93-5283-'
+                WHEN N'Chemistry'        THEN N'93-5283-'
+                WHEN N'Biology'          THEN N'93-5283-'
+                WHEN N'English'          THEN N'0-19-953-'
+                WHEN N'Social Science'   THEN N'0-14-342-'
+                WHEN N'History'          THEN N'0-14-342-'
+                WHEN N'Computer Science' THEN N'0-13-235-'
+                ELSE N'81-7022-'
+            END,
+            RIGHT(CONCAT(N'000', book_id), 4),
+            N'-',
+            CAST((book_id % 9 + 1) AS NVARCHAR(1))
+        ),
+        publisher = CASE
+            WHEN subject = N'Mathematics' THEN N'Pearson Education'
+            WHEN subject IN (N'Science', N'Physics', N'Chemistry', N'Biology') THEN N'Cambridge University Press'
+            WHEN subject IN (N'English', N'Literature') THEN N'Oxford University Press'
+            WHEN subject IN (N'Social Science', N'History') THEN N'NCERT'
+            WHEN subject = N'Computer Science' THEN N'O''Reilly Media'
+            WHEN category IN (N'Biography', N'Fiction') THEN N'Penguin Random House'
+            ELSE N'S. Chand Publishing'
+        END,
+        publication_year = 2018 + (book_id % 7),
+        location = CASE
+            WHEN branch_id = 1 THEN
+                CASE
+                    WHEN subject = N'Mathematics' THEN CONCAT(N'Rack M-0', (book_id % 5 + 1), N', Shelf ', (book_id % 4 + 1))
+                    WHEN subject IN (N'Science', N'Physics', N'Chemistry', N'Biology') THEN CONCAT(N'Rack SC-0', (book_id % 5 + 1), N', Shelf ', (book_id % 4 + 1))
+                    WHEN subject IN (N'English', N'Literature') THEN CONCAT(N'Rack LIT-0', (book_id % 5 + 1), N', Shelf ', (book_id % 4 + 1))
+                    WHEN subject IN (N'Social Science', N'History') THEN CONCAT(N'Rack SOC-0', (book_id % 4 + 1), N', Shelf ', (book_id % 4 + 1))
+                    WHEN subject = N'Computer Science' THEN CONCAT(N'Rack CS-0', (book_id % 3 + 1), N', Shelf ', (book_id % 4 + 1))
+                    ELSE CONCAT(N'Reference Bay, Shelf R-0', (book_id % 3 + 1))
+                END
+            ELSE
+                CONCAT(N'Stack N-', CHAR(65 + (book_id % 5)), N', Shelf ', (book_id % 4 + 1))
+        END;
+    PRINT N'Updated catalog metadata for 200 titles.';
+
     PRINT N'======================================================================';
     PRINT N'3. INSERTING 600 PHYSICAL COPIES (3 PER TITLE ACROSS 7 STATUSES)';
     PRINT N'======================================================================';

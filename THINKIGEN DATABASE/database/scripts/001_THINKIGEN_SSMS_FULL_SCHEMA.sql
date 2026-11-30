@@ -1,4 +1,4 @@
-/*
+﻿/*
     THINKIGEN ERP - Full SQL Server Schema
     Paste this entire file into SSMS and execute it as one query.
 
@@ -97,6 +97,9 @@ BEGIN
         failed_login_count     INT             NOT NULL CONSTRAINT DF_users_failed_login DEFAULT (0),
         locked_until           DATETIME2(0)    NULL,
         last_login_at          DATETIME2(0)    NULL,
+        registration_step      NVARCHAR(30)    NOT NULL CONSTRAINT DF_users_registration_step DEFAULT (N'APPLIED'),
+        registration_status    NVARCHAR(30)    NOT NULL CONSTRAINT DF_users_registration_status DEFAULT (N'IN_PROGRESS'),
+        registration_completed_at DATETIME2(0) NULL,
         created_at             DATETIME2(0)    NOT NULL CONSTRAINT DF_users_created_at DEFAULT (SYSUTCDATETIME()),
         created_by             BIGINT          NULL,
         updated_at             DATETIME2(0)    NOT NULL CONSTRAINT DF_users_updated_at DEFAULT (SYSUTCDATETIME()),
@@ -104,7 +107,9 @@ BEGIN
         row_version            ROWVERSION      NOT NULL,
         CONSTRAINT PK_users PRIMARY KEY CLUSTERED (user_id),
         CONSTRAINT UQ_users_email_address UNIQUE NONCLUSTERED (email_address),
-        CONSTRAINT CK_users_failed_login CHECK (failed_login_count >= 0)
+        CONSTRAINT CK_users_failed_login CHECK (failed_login_count >= 0),
+        CONSTRAINT CK_users_registration_step CHECK (registration_step IN (N'APPLIED', N'DOCUMENT_VERIFICATION', N'ENROLLED')),
+        CONSTRAINT CK_users_registration_status CHECK (registration_status IN (N'IN_PROGRESS', N'COMPLETED', N'REJECTED', N'CANCELLED'))
     );
 END;
 GO
@@ -116,6 +121,63 @@ IF NOT EXISTS (
 BEGIN
     CREATE NONCLUSTERED INDEX IX_users_user_type_active
         ON security_schema.users (user_type, is_active);
+END;
+GO
+
+IF OBJECT_ID(N'security_schema.users', N'U') IS NOT NULL
+BEGIN
+    IF COL_LENGTH(N'security_schema.users', N'registration_step') IS NULL
+    BEGIN
+        ALTER TABLE security_schema.users
+            ADD registration_step NVARCHAR(30) NOT NULL 
+                CONSTRAINT DF_users_registration_step DEFAULT (N'APPLIED') WITH VALUES;
+    END;
+
+    IF COL_LENGTH(N'security_schema.users', N'registration_status') IS NULL
+    BEGIN
+        ALTER TABLE security_schema.users
+            ADD registration_status NVARCHAR(30) NOT NULL 
+                CONSTRAINT DF_users_registration_status DEFAULT (N'IN_PROGRESS') WITH VALUES;
+    END;
+
+    IF COL_LENGTH(N'security_schema.users', N'registration_completed_at') IS NULL
+    BEGIN
+        ALTER TABLE security_schema.users
+            ADD registration_completed_at DATETIME2(0) NULL;
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.check_constraints 
+        WHERE name = N'CK_users_registration_step' 
+          AND parent_object_id = OBJECT_ID(N'security_schema.users')
+    )
+    BEGIN
+        ALTER TABLE security_schema.users WITH CHECK
+            ADD CONSTRAINT CK_users_registration_step 
+            CHECK (registration_step IN (N'APPLIED', N'DOCUMENT_VERIFICATION', N'ENROLLED'));
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.check_constraints 
+        WHERE name = N'CK_users_registration_status' 
+          AND parent_object_id = OBJECT_ID(N'security_schema.users')
+    )
+    BEGIN
+        ALTER TABLE security_schema.users WITH CHECK
+            ADD CONSTRAINT CK_users_registration_status 
+            CHECK (registration_status IN (N'IN_PROGRESS', N'COMPLETED', N'REJECTED', N'CANCELLED'));
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.indexes 
+        WHERE name = N'IX_users_registration' 
+          AND object_id = OBJECT_ID(N'security_schema.users')
+    )
+    BEGIN
+        CREATE NONCLUSTERED INDEX IX_users_registration
+            ON security_schema.users (registration_status, registration_step)
+            INCLUDE (user_id, email_address, user_type, registration_completed_at);
+    END;
 END;
 GO
 
@@ -295,6 +357,8 @@ BEGIN
         section_id         BIGINT          NOT NULL IDENTITY(1, 1),
         class_id           BIGINT          NOT NULL,
         section_name       NVARCHAR(50)    NOT NULL,
+        room_number        NVARCHAR(50)    NULL,
+        capacity           INT             NOT NULL CONSTRAINT DF_section_capacity DEFAULT (40),
         is_active          BIT             NOT NULL CONSTRAINT DF_section_is_active DEFAULT (1),
         created_at         DATETIME2(0)    NOT NULL CONSTRAINT DF_section_created_at DEFAULT (SYSUTCDATETIME()),
         created_by         BIGINT          NULL,
@@ -303,10 +367,95 @@ BEGIN
         row_version        ROWVERSION      NOT NULL,
         CONSTRAINT PK_section PRIMARY KEY CLUSTERED (section_id),
         CONSTRAINT UQ_section_class_name UNIQUE NONCLUSTERED (class_id, section_name),
+        CONSTRAINT CK_section_capacity CHECK (capacity > 0 AND capacity <= 150),
         CONSTRAINT FK_section_class FOREIGN KEY (class_id) REFERENCES management_schema.school_class (class_id),
         CONSTRAINT FK_section_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id),
         CONSTRAINT FK_section_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)
     );
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.section', N'U') IS NOT NULL
+BEGIN
+    SET XACT_ABORT ON;
+
+    IF COL_LENGTH(N'management_schema.section', N'room_number') IS NULL
+    BEGIN
+        ALTER TABLE management_schema.section
+            ADD room_number NVARCHAR(50) NULL;
+    END;
+
+    IF COL_LENGTH(N'management_schema.section', N'capacity') IS NULL
+    BEGIN
+        ALTER TABLE management_schema.section
+            ADD capacity INT NULL;
+    END;
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.section', N'U') IS NOT NULL
+   AND EXISTS (SELECT 1 FROM management_schema.section WHERE capacity IS NULL OR room_number IS NULL)
+BEGIN
+    UPDATE management_schema.section
+    SET capacity = 40
+    WHERE capacity IS NULL;
+
+    UPDATE management_schema.section
+    SET room_number = CASE
+        WHEN section_id BETWEEN 1 AND 10  THEN CAST(100 + section_id AS NVARCHAR(50))
+        WHEN section_id BETWEEN 11 AND 20 THEN CAST(200 + (section_id - 10) AS NVARCHAR(50))
+        WHEN section_id BETWEEN 21 AND 30 THEN CAST(300 + (section_id - 20) AS NVARCHAR(50))
+        WHEN section_id BETWEEN 31 AND 40 THEN CAST(400 + (section_id - 30) AS NVARCHAR(50))
+        ELSE CAST(100 + section_id AS NVARCHAR(50))
+    END
+    WHERE room_number IS NULL;
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.section', N'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.default_constraints
+        WHERE name = N'DF_section_capacity'
+          AND parent_object_id = OBJECT_ID(N'management_schema.section')
+    )
+    BEGIN
+        ALTER TABLE management_schema.section
+            ADD CONSTRAINT DF_section_capacity DEFAULT (40) FOR capacity;
+    END;
+
+    IF EXISTS (
+        SELECT 1 FROM sys.columns
+        WHERE object_id = OBJECT_ID(N'management_schema.section')
+          AND name = N'capacity'
+          AND is_nullable = 1
+    )
+    BEGIN
+        ALTER TABLE management_schema.section
+            ALTER COLUMN capacity INT NOT NULL;
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.check_constraints
+        WHERE name = N'CK_section_capacity'
+          AND parent_object_id = OBJECT_ID(N'management_schema.section')
+    )
+    BEGIN
+        ALTER TABLE management_schema.section
+            WITH CHECK ADD CONSTRAINT CK_section_capacity
+            CHECK (capacity > 0 AND capacity <= 150);
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.indexes
+        WHERE name = N'IX_section_room_number'
+          AND object_id = OBJECT_ID(N'management_schema.section')
+    )
+    BEGIN
+        CREATE NONCLUSTERED INDEX IX_section_room_number
+            ON management_schema.section (room_number)
+            WHERE room_number IS NOT NULL;
+    END;
 END;
 GO
 
@@ -342,7 +491,7 @@ GO
     - teachers_schema.teacher_subject_assignment = which teacher teaches each subject per section
     - UI assigns master subjects (management_schema.subject) to classes, then assigns teachers per section
     - Students inherit subjects from class/section scope (student.class_id + student.section_id)
-    - Course completion % is NOT stored here â€” syllabus in MongoDB; progress via timetable + API
+    - Course completion % is NOT stored here Ã¢â‚¬â€ syllabus in MongoDB; progress via timetable + API
 
     Rollback:
     - DROP TABLE teachers_schema.teacher_subject_assignment;
@@ -422,6 +571,164 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UQ_section_class_scope' 
     CREATE UNIQUE NONCLUSTERED INDEX UQ_section_class_scope ON management_schema.section (class_id, section_id);
 GO
 
+/* -------------------------------------------------------------------------- */
+/* management_schema.subject_department                                       */
+/* -------------------------------------------------------------------------- */
+
+IF OBJECT_ID(N'management_schema.subject_department', N'U') IS NULL
+BEGIN
+    CREATE TABLE management_schema.subject_department
+    (
+        department_id       BIGINT          NOT NULL IDENTITY(1, 1),
+        school_id           BIGINT          NOT NULL,
+        branch_id           BIGINT          NOT NULL,
+        subject_id          BIGINT          NOT NULL,
+        department_code     NVARCHAR(50)    NOT NULL,
+        department_name     NVARCHAR(150)   NOT NULL,
+        hod_teacher_id      BIGINT          NULL,
+        hod_user_id         BIGINT          NULL,
+        teacher_ids         NVARCHAR(MAX)   NULL,
+        user_ids            NVARCHAR(MAX)   NULL,
+        teacher_names       NVARCHAR(MAX)   NULL,
+        is_active           BIT             NOT NULL CONSTRAINT DF_subject_department_is_active DEFAULT (1),
+        created_at          DATETIME2(0)    NOT NULL CONSTRAINT DF_subject_department_created_at DEFAULT (SYSUTCDATETIME()),
+        created_by          BIGINT          NULL,
+        updated_at          DATETIME2(0)    NOT NULL CONSTRAINT DF_subject_department_updated_at DEFAULT (SYSUTCDATETIME()),
+        updated_by          BIGINT          NULL,
+        row_version         ROWVERSION      NOT NULL,
+        CONSTRAINT PK_subject_department PRIMARY KEY CLUSTERED (department_id),
+        CONSTRAINT UQ_subject_department_scope UNIQUE NONCLUSTERED (school_id, branch_id, subject_id),
+        CONSTRAINT UQ_subject_department_branch_code UNIQUE NONCLUSTERED (school_id, branch_id, department_code),
+        CONSTRAINT FK_subject_department_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
+        CONSTRAINT FK_subject_department_branch FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id),
+        CONSTRAINT FK_subject_department_subject FOREIGN KEY (subject_id) REFERENCES management_schema.subject (subject_id),
+        CONSTRAINT FK_subject_department_hod_user FOREIGN KEY (hod_user_id) REFERENCES security_schema.users (user_id),
+        CONSTRAINT FK_subject_department_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id),
+        CONSTRAINT FK_subject_department_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id),
+        CONSTRAINT CK_subject_department_teacher_ids_json CHECK (teacher_ids IS NULL OR ISJSON(teacher_ids) = 1),
+        CONSTRAINT CK_subject_department_user_ids_json CHECK (user_ids IS NULL OR ISJSON(user_ids) = 1),
+        CONSTRAINT CK_subject_department_teacher_names_json CHECK (teacher_names IS NULL OR ISJSON(teacher_names) = 1)
+    );
+END;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_subject_department_branch_active' AND object_id = OBJECT_ID(N'management_schema.subject_department'))
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_subject_department_branch_active 
+        ON management_schema.subject_department (branch_id, is_active) 
+        INCLUDE (subject_id, department_name);
+END;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_subject_department_subject_active' AND object_id = OBJECT_ID(N'management_schema.subject_department'))
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_subject_department_subject_active 
+        ON management_schema.subject_department (subject_id, is_active) 
+        INCLUDE (branch_id, department_name);
+END;
+GO
+
+/* -------------------------------------------------------------------------- */
+/* management_schema.management_staff                                         */
+/* -------------------------------------------------------------------------- */
+
+IF OBJECT_ID(N'management_schema.management_staff', N'U') IS NULL
+BEGIN
+    CREATE TABLE management_schema.management_staff
+    (
+        management_staff_id BIGINT          NOT NULL IDENTITY(1, 1),
+        user_id             BIGINT          NULL,
+        school_id           BIGINT          NOT NULL,
+        branch_id           BIGINT          NULL,
+        role_name           NVARCHAR(50)    NOT NULL,
+        employee_code       NVARCHAR(50)    NOT NULL,
+        first_name          NVARCHAR(100)   NOT NULL,
+        middle_name         NVARCHAR(100)   NULL,
+        last_name           NVARCHAR(100)   NULL,
+        designation         NVARCHAR(100)   NOT NULL,
+        department          NVARCHAR(100)   NULL,
+        email_address       NVARCHAR(254)   NULL,
+        mobile_number       NVARCHAR(20)    NULL,
+        emergency_contact   NVARCHAR(20)    NULL,
+        gender              NVARCHAR(20)    NULL,
+        date_of_birth       DATE            NULL,
+        date_of_joining     DATE            NULL,
+        qualification       NVARCHAR(200)   NULL,
+        address_line_1      NVARCHAR(200)   NULL,
+        city                NVARCHAR(100)   NULL,
+        state               NVARCHAR(100)   NULL,
+        postal_code         NVARCHAR(20)    NULL,
+        office_room_number  NVARCHAR(50)    NULL,
+        status              NVARCHAR(20)    NOT NULL CONSTRAINT DF_management_staff_status DEFAULT (N'ACTIVE'),
+        is_active           BIT             NOT NULL CONSTRAINT DF_management_staff_is_active DEFAULT (1),
+        created_at          DATETIME2(0)    NOT NULL CONSTRAINT DF_management_staff_created_at DEFAULT (SYSUTCDATETIME()),
+        created_by          BIGINT          NULL,
+        updated_at          DATETIME2(0)    NOT NULL CONSTRAINT DF_management_staff_updated_at DEFAULT (SYSUTCDATETIME()),
+        updated_by          BIGINT          NULL,
+        row_version         ROWVERSION      NOT NULL,
+        CONSTRAINT PK_management_staff PRIMARY KEY CLUSTERED (management_staff_id),
+        CONSTRAINT UQ_management_staff_school_employee_code UNIQUE NONCLUSTERED (school_id, employee_code),
+        CONSTRAINT UQ_management_staff_user_id UNIQUE NONCLUSTERED (user_id),
+        CONSTRAINT CK_management_staff_status CHECK
+            (status IN (N'ACTIVE', N'INACTIVE', N'ON_LEAVE', N'RESIGNED', N'TERMINATED')),
+        CONSTRAINT CK_management_staff_gender CHECK
+            (gender IS NULL OR gender IN (N'MALE', N'FEMALE', N'OTHER')),
+        CONSTRAINT CK_management_staff_role CHECK
+            (role_name IN (
+                N'SUPER_ADMIN',
+                N'CHAIRMAN',
+                N'DIRECTOR',
+                N'TRUSTEE',
+                N'PRINCIPAL',
+                N'VICE_PRINCIPAL',
+                N'BRANCH_HEAD',
+                N'ACADEMIC_COORDINATOR',
+                N'EXAM_CONTROLLER',
+                N'ADMISSION_COUNSELOR',
+                N'ADMIN_OFFICER',
+                N'GRIEVANCE_OFFICER',
+                N'FINANCE_OFFICER',
+                N'HR_ADMIN',
+                N'LIBRARIAN',
+                N'TRANSPORT_MANAGER',
+                N'SPORTS_OFFICER',
+                N'FACILITIES_MANAGER',
+                N'IT_ADMIN'
+            )),
+        CONSTRAINT FK_management_staff_user FOREIGN KEY (user_id) REFERENCES security_schema.users (user_id),
+        CONSTRAINT FK_management_staff_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
+        CONSTRAINT FK_management_staff_branch FOREIGN KEY (branch_id) REFERENCES management_schema.branch (branch_id),
+        CONSTRAINT FK_management_staff_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id),
+        CONSTRAINT FK_management_staff_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_management_staff_scope_role'
+      AND object_id = OBJECT_ID(N'management_schema.management_staff')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_management_staff_scope_role
+        ON management_schema.management_staff (school_id, branch_id, role_name, is_active)
+        INCLUDE (management_staff_id, user_id, employee_code, first_name, last_name, designation, email_address);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_management_staff_email'
+      AND object_id = OBJECT_ID(N'management_schema.management_staff')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_management_staff_email
+        ON management_schema.management_staff (email_address)
+        WHERE email_address IS NOT NULL;
+END;
+GO
+
+
 
 /* END INLINE MIGRATION: 003_management.sql */
 
@@ -445,6 +752,7 @@ BEGIN
         school_id          BIGINT          NOT NULL,
         branch_id          BIGINT          NOT NULL,
         subject_id         BIGINT          NULL,
+        subject_department_id BIGINT       NULL,
         designation        VARCHAR(100)    NOT NULL,
         employee_code      NVARCHAR(50)    NOT NULL,
         first_name         NVARCHAR(100)   NOT NULL,
@@ -467,6 +775,7 @@ BEGIN
         CONSTRAINT FK_teacher_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
         CONSTRAINT FK_teacher_branch_scope FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id),
         CONSTRAINT FK_teacher_subject FOREIGN KEY (subject_id) REFERENCES management_schema.subject (subject_id),
+        CONSTRAINT FK_teacher_subject_department FOREIGN KEY (subject_department_id) REFERENCES management_schema.subject_department (department_id),
         CONSTRAINT FK_teacher_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id),
         CONSTRAINT FK_teacher_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)
     );
@@ -480,6 +789,52 @@ IF NOT EXISTS (
 BEGIN
     CREATE NONCLUSTERED INDEX IX_teacher_school_branch_active
         ON teachers_schema.teacher (school_id, branch_id, is_active);
+END;
+GO
+
+IF COL_LENGTH(N'teachers_schema.teacher', N'subject_department_id') IS NULL
+BEGIN
+    ALTER TABLE teachers_schema.teacher
+        ADD subject_department_id BIGINT NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_teacher_subject_department'
+      AND parent_object_id = OBJECT_ID(N'teachers_schema.teacher')
+)
+   AND OBJECT_ID(N'management_schema.subject_department', N'U') IS NOT NULL
+BEGIN
+    ALTER TABLE teachers_schema.teacher
+        ADD CONSTRAINT FK_teacher_subject_department
+        FOREIGN KEY (subject_department_id) REFERENCES management_schema.subject_department (department_id);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_teacher_subject_department'
+      AND object_id = OBJECT_ID(N'teachers_schema.teacher')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_teacher_subject_department
+        ON teachers_schema.teacher (subject_department_id)
+        WHERE subject_department_id IS NOT NULL;
+END;
+GO
+
+-- Add FK from subject_department to teacher for HOD if missing
+IF NOT EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_subject_department_hod_teacher'
+      AND parent_object_id = OBJECT_ID(N'management_schema.subject_department')
+)
+   AND OBJECT_ID(N'management_schema.subject_department', N'U') IS NOT NULL
+BEGIN
+    ALTER TABLE management_schema.subject_department
+        ADD CONSTRAINT FK_subject_department_hod_teacher
+        FOREIGN KEY (hod_teacher_id) REFERENCES teachers_schema.teacher (teacher_id);
 END;
 GO
 
@@ -586,6 +941,8 @@ BEGIN
         class_subject_id               BIGINT          NOT NULL,
         subject_id                     BIGINT          NOT NULL,
         teacher_id                     BIGINT          NOT NULL,
+        effective_from                 DATE            NOT NULL CONSTRAINT DF_teacher_subject_assignment_effective_from DEFAULT (CAST(SYSUTCDATETIME() AS DATE)),
+        effective_to                   DATE            NULL,
         is_active                      BIT             NOT NULL CONSTRAINT DF_teacher_subject_assignment_is_active DEFAULT (1),
         created_at                     DATETIME2(0)    NOT NULL CONSTRAINT DF_teacher_subject_assignment_created_at DEFAULT (SYSUTCDATETIME()),
         created_by                     BIGINT          NOT NULL,
@@ -593,8 +950,7 @@ BEGIN
         updated_by                     BIGINT          NULL,
         row_version                    ROWVERSION      NOT NULL,
         CONSTRAINT PK_teacher_subject_assignment PRIMARY KEY CLUSTERED (teacher_subject_assignment_id),
-        CONSTRAINT UQ_teacher_subject_assignment_scope UNIQUE NONCLUSTERED
-            (school_id, branch_id, academic_year_id, class_id, section_id, subject_id),
+        CONSTRAINT CK_teacher_subject_assignment_dates CHECK (effective_to IS NULL OR effective_to >= effective_from),
         CONSTRAINT FK_teacher_subject_assignment_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
         CONSTRAINT FK_teacher_subject_assignment_branch_scope FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id),
         CONSTRAINT FK_teacher_subject_assignment_academic_year_scope FOREIGN KEY (school_id, academic_year_id) REFERENCES management_schema.academic_year (school_id, academic_year_id),
@@ -606,6 +962,110 @@ BEGIN
         CONSTRAINT FK_teacher_subject_assignment_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id),
         CONSTRAINT FK_teacher_subject_assignment_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)
     );
+END;
+GO
+
+IF OBJECT_ID(N'teachers_schema.teacher_subject_assignment', N'U') IS NOT NULL
+BEGIN
+    SET XACT_ABORT ON;
+
+    IF COL_LENGTH(N'teachers_schema.teacher_subject_assignment', N'effective_from') IS NULL
+    BEGIN
+        ALTER TABLE teachers_schema.teacher_subject_assignment
+            ADD effective_from DATE NULL;
+    END;
+
+    IF COL_LENGTH(N'teachers_schema.teacher_subject_assignment', N'effective_to') IS NULL
+    BEGIN
+        ALTER TABLE teachers_schema.teacher_subject_assignment
+            ADD effective_to DATE NULL;
+    END;
+END;
+GO
+
+IF OBJECT_ID(N'teachers_schema.teacher_subject_assignment', N'U') IS NOT NULL
+   AND EXISTS (SELECT 1 FROM teachers_schema.teacher_subject_assignment WHERE effective_from IS NULL)
+BEGIN
+    UPDATE tsa
+    SET tsa.effective_from = COALESCE(ay.start_date, CAST(tsa.created_at AS DATE)),
+        tsa.effective_to   = ay.end_date
+    FROM teachers_schema.teacher_subject_assignment tsa
+    LEFT JOIN management_schema.academic_year ay
+        ON ay.school_id = tsa.school_id
+       AND ay.academic_year_id = tsa.academic_year_id
+    WHERE tsa.effective_from IS NULL;
+END;
+GO
+
+IF OBJECT_ID(N'teachers_schema.teacher_subject_assignment', N'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.default_constraints
+        WHERE name = N'DF_teacher_subject_assignment_effective_from'
+          AND parent_object_id = OBJECT_ID(N'teachers_schema.teacher_subject_assignment')
+    )
+    BEGIN
+        ALTER TABLE teachers_schema.teacher_subject_assignment
+            ADD CONSTRAINT DF_teacher_subject_assignment_effective_from DEFAULT (CAST(SYSUTCDATETIME() AS DATE)) FOR effective_from;
+    END;
+
+    IF EXISTS (
+        SELECT 1 FROM sys.columns
+        WHERE object_id = OBJECT_ID(N'teachers_schema.teacher_subject_assignment')
+          AND name = N'effective_from'
+          AND is_nullable = 1
+    )
+    BEGIN
+        ALTER TABLE teachers_schema.teacher_subject_assignment
+            ALTER COLUMN effective_from DATE NOT NULL;
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.check_constraints
+        WHERE name = N'CK_teacher_subject_assignment_dates'
+          AND parent_object_id = OBJECT_ID(N'teachers_schema.teacher_subject_assignment')
+    )
+    BEGIN
+        ALTER TABLE teachers_schema.teacher_subject_assignment
+            WITH CHECK ADD CONSTRAINT CK_teacher_subject_assignment_dates
+            CHECK (effective_to IS NULL OR effective_to >= effective_from);
+    END;
+
+    IF EXISTS (
+        SELECT 1 FROM sys.key_constraints
+        WHERE name = N'UQ_teacher_subject_assignment_scope'
+          AND parent_object_id = OBJECT_ID(N'teachers_schema.teacher_subject_assignment')
+    )
+    BEGIN
+        ALTER TABLE teachers_schema.teacher_subject_assignment
+            DROP CONSTRAINT UQ_teacher_subject_assignment_scope;
+    END;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'UX_teacher_subject_assignment_active_scope'
+      AND object_id = OBJECT_ID(N'teachers_schema.teacher_subject_assignment')
+)
+BEGIN
+    CREATE UNIQUE NONCLUSTERED INDEX UX_teacher_subject_assignment_active_scope
+        ON teachers_schema.teacher_subject_assignment
+        (school_id, branch_id, academic_year_id, class_id, section_id, subject_id)
+        WHERE is_active = 1;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_teacher_subject_assignment_dates'
+      AND object_id = OBJECT_ID(N'teachers_schema.teacher_subject_assignment')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_teacher_subject_assignment_dates
+        ON teachers_schema.teacher_subject_assignment
+        (class_id, section_id, subject_id, effective_from, effective_to)
+        INCLUDE (teacher_id, is_active);
 END;
 GO
 
@@ -677,6 +1137,8 @@ BEGIN
         start_date         DATE            NOT NULL,
         end_date           DATE            NOT NULL,
         status             NVARCHAR(20)    NOT NULL,
+        current_stage      NVARCHAR(30)    NOT NULL CONSTRAINT DF_exam_current_stage DEFAULT (N'CREATE_AND_CONFIGURE'),
+        stage_updated_at   DATETIME2(0)    NULL CONSTRAINT DF_exam_stage_updated_at DEFAULT (SYSUTCDATETIME()),
         is_active          BIT             NOT NULL CONSTRAINT DF_exam_is_active DEFAULT (1),
         created_at         DATETIME2(0)    NOT NULL CONSTRAINT DF_exam_created_at DEFAULT (SYSUTCDATETIME()),
         created_by         BIGINT          NOT NULL,
@@ -689,6 +1151,13 @@ BEGIN
         CONSTRAINT CK_exam_date_range CHECK (end_date >= start_date),
         CONSTRAINT CK_exam_status CHECK
             (status IN (N'DRAFT', N'PUBLISHED', N'COMPLETED', N'CANCELLED')),
+        CONSTRAINT CK_exam_current_stage CHECK
+            (current_stage IN (
+                N'CREATE_AND_CONFIGURE',
+                N'SCHEDULE_AND_ANNOUNCE',
+                N'EVALUATION',
+                N'PUBLISHED_RESULTS'
+            )),
         CONSTRAINT FK_exam_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
         CONSTRAINT FK_exam_branch FOREIGN KEY (branch_id) REFERENCES management_schema.branch (branch_id),
         CONSTRAINT FK_exam_academic_year FOREIGN KEY (academic_year_id) REFERENCES management_schema.academic_year (academic_year_id),
@@ -697,6 +1166,90 @@ BEGIN
         CONSTRAINT FK_exam_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id),
         CONSTRAINT FK_exam_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)
     );
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.exam', N'U') IS NOT NULL
+BEGIN
+    SET XACT_ABORT ON;
+
+    IF COL_LENGTH(N'management_schema.exam', N'current_stage') IS NULL
+    BEGIN
+        ALTER TABLE management_schema.exam
+            ADD current_stage NVARCHAR(30) NULL;
+    END;
+
+    IF COL_LENGTH(N'management_schema.exam', N'stage_updated_at') IS NULL
+    BEGIN
+        ALTER TABLE management_schema.exam
+            ADD stage_updated_at DATETIME2(0) NULL;
+    END;
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.exam', N'U') IS NOT NULL
+   AND EXISTS (SELECT 1 FROM management_schema.exam WHERE current_stage IS NULL)
+BEGIN
+    UPDATE management_schema.exam
+    SET 
+        current_stage = CASE
+            WHEN status = N'COMPLETED' THEN N'PUBLISHED_RESULTS'
+            WHEN status = N'PUBLISHED' THEN N'SCHEDULE_AND_ANNOUNCE'
+            ELSE N'CREATE_AND_CONFIGURE'
+        END,
+        stage_updated_at = COALESCE(updated_at, created_at, SYSUTCDATETIME())
+    WHERE current_stage IS NULL;
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.exam', N'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.default_constraints
+        WHERE name = N'DF_exam_current_stage'
+          AND parent_object_id = OBJECT_ID(N'management_schema.exam')
+    )
+    BEGIN
+        ALTER TABLE management_schema.exam
+            ADD CONSTRAINT DF_exam_current_stage DEFAULT (N'CREATE_AND_CONFIGURE') FOR current_stage;
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.default_constraints
+        WHERE name = N'DF_exam_stage_updated_at'
+          AND parent_object_id = OBJECT_ID(N'management_schema.exam')
+    )
+    BEGIN
+        ALTER TABLE management_schema.exam
+            ADD CONSTRAINT DF_exam_stage_updated_at DEFAULT (SYSUTCDATETIME()) FOR stage_updated_at;
+    END;
+
+    IF EXISTS (
+        SELECT 1 FROM sys.columns
+        WHERE object_id = OBJECT_ID(N'management_schema.exam')
+          AND name = N'current_stage'
+          AND is_nullable = 1
+    )
+    BEGIN
+        ALTER TABLE management_schema.exam
+            ALTER COLUMN current_stage NVARCHAR(30) NOT NULL;
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.check_constraints
+        WHERE name = N'CK_exam_current_stage'
+          AND parent_object_id = OBJECT_ID(N'management_schema.exam')
+    )
+    BEGIN
+        ALTER TABLE management_schema.exam
+            WITH CHECK ADD CONSTRAINT CK_exam_current_stage
+            CHECK (current_stage IN (
+                N'CREATE_AND_CONFIGURE',
+                N'SCHEDULE_AND_ANNOUNCE',
+                N'EVALUATION',
+                N'PUBLISHED_RESULTS'
+            ));
+    END;
 END;
 GO
 
@@ -709,6 +1262,19 @@ BEGIN
     CREATE NONCLUSTERED INDEX IX_exam_academic_scope_status
         ON management_schema.exam
         (school_id, branch_id, academic_year_id, class_id, section_id, status, start_date)
+        WHERE is_active = 1;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_exam_academic_stage'
+      AND object_id = OBJECT_ID(N'management_schema.exam')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_exam_academic_stage
+        ON management_schema.exam (school_id, branch_id, academic_year_id, current_stage)
+        INCLUDE (class_id, section_id, exam_name, status, start_date, end_date)
         WHERE is_active = 1;
 END;
 GO
@@ -763,12 +1329,12 @@ BEGIN
         CONSTRAINT CK_exam_schedule_max_marks CHECK (max_marks > 0),
         CONSTRAINT CK_exam_schedule_pass_marks CHECK
             (pass_marks IS NULL OR (pass_marks >= 0 AND pass_marks <= max_marks)),
-        CONSTRAINT CK_exam_schedule_status CHECK
-            (status IN (N'SCHEDULED', N'COMPLETED', N'CANCELLED')),
         CONSTRAINT CK_exam_schedule_evaluation_dates CHECK
             (evaluation_end_date IS NULL OR evaluation_start_date IS NULL OR evaluation_end_date >= evaluation_start_date),
         CONSTRAINT CK_exam_schedule_evaluation_start_date CHECK
             (evaluation_start_date IS NULL OR evaluation_start_date >= exam_date),
+        CONSTRAINT CK_exam_schedule_status CHECK
+            (status IN (N'SCHEDULED', N'COMPLETED', N'CANCELLED')),
         CONSTRAINT FK_exam_schedule_exam FOREIGN KEY (exam_id) REFERENCES management_schema.exam (exam_id),
         CONSTRAINT FK_exam_schedule_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
         CONSTRAINT FK_exam_schedule_branch FOREIGN KEY (branch_id) REFERENCES management_schema.branch (branch_id),
@@ -820,6 +1386,54 @@ BEGIN
 END;
 GO
 
+IF COL_LENGTH(N'management_schema.exam_schedule', N'evaluation_start_date') IS NULL
+BEGIN
+    ALTER TABLE management_schema.exam_schedule
+        ADD evaluation_start_date DATE NULL;
+END;
+GO
+
+IF COL_LENGTH(N'management_schema.exam_schedule', N'evaluation_end_date') IS NULL
+BEGIN
+    ALTER TABLE management_schema.exam_schedule
+        ADD evaluation_end_date DATE NULL;
+END;
+GO
+
+-- Backfill evaluation dates for any existing rows before enabling constraints
+UPDATE es
+SET 
+    evaluation_start_date = DATEADD(DAY, 1, es.exam_date),
+    evaluation_end_date   = DATEADD(DAY, 6, es.exam_date),
+    updated_at            = SYSUTCDATETIME()
+FROM management_schema.exam_schedule es
+WHERE es.evaluation_start_date IS NULL OR es.evaluation_end_date IS NULL;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.check_constraints
+    WHERE name = N'CK_exam_schedule_evaluation_dates'
+      AND parent_object_id = OBJECT_ID(N'management_schema.exam_schedule')
+)
+BEGIN
+    ALTER TABLE management_schema.exam_schedule
+        ADD CONSTRAINT CK_exam_schedule_evaluation_dates
+        CHECK (evaluation_end_date IS NULL OR evaluation_start_date IS NULL OR evaluation_end_date >= evaluation_start_date);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.check_constraints
+    WHERE name = N'CK_exam_schedule_evaluation_start_date'
+      AND parent_object_id = OBJECT_ID(N'management_schema.exam_schedule')
+)
+BEGIN
+    ALTER TABLE management_schema.exam_schedule
+        ADD CONSTRAINT CK_exam_schedule_evaluation_start_date
+        CHECK (evaluation_start_date IS NULL OR evaluation_start_date >= exam_date);
+END;
+GO
+
 IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
     WHERE name = N'IX_exam_schedule_teacher_evaluation'
@@ -831,6 +1445,86 @@ BEGIN
         WHERE is_active = 1;
 END;
 GO
+
+/* -------------------------------------------------------------------------- */
+/* Diagnostic View: management_schema.vw_exam_stage_details                   */
+/* -------------------------------------------------------------------------- */
+
+IF OBJECT_ID(N'management_schema.vw_exam_stage_details', N'V') IS NOT NULL
+BEGIN
+    DROP VIEW management_schema.vw_exam_stage_details;
+END;
+GO
+
+CREATE VIEW management_schema.vw_exam_stage_details
+AS
+SELECT
+    e.exam_id,
+    e.school_id,
+    e.branch_id,
+    e.academic_year_id,
+    e.class_id,
+    sc.class_name,
+    e.section_id,
+    sec.section_name,
+    e.exam_name,
+    e.exam_category,
+    e.start_date,
+    e.end_date,
+    e.status,
+    e.current_stage,
+    e.stage_updated_at,
+    ISNULL(sched.scheduled_papers_count, 0) AS scheduled_papers_count,
+    ISNULL(res.results_recorded_count, 0)   AS results_recorded_count,
+    ISNULL(res.results_published_count, 0)  AS results_published_count,
+    CASE
+        WHEN ISNULL(res.results_published_count, 0) > 0 AND e.status = N'COMPLETED'
+            THEN N'PUBLISHED_RESULTS'
+        WHEN ISNULL(res.results_recorded_count, 0) > 0 OR CAST(SYSUTCDATETIME() AS DATE) >= e.start_date
+            THEN N'EVALUATION'
+        WHEN ISNULL(sched.scheduled_papers_count, 0) > 0
+            THEN N'SCHEDULE_AND_ANNOUNCE'
+        ELSE N'CREATE_AND_CONFIGURE'
+    END AS computed_stage,
+    CASE
+        WHEN e.current_stage = CASE
+            WHEN ISNULL(res.results_published_count, 0) > 0 AND e.status = N'COMPLETED'
+                THEN N'PUBLISHED_RESULTS'
+            WHEN ISNULL(res.results_recorded_count, 0) > 0 OR CAST(SYSUTCDATETIME() AS DATE) >= e.start_date
+                THEN N'EVALUATION'
+            WHEN ISNULL(sched.scheduled_papers_count, 0) > 0
+                THEN N'SCHEDULE_AND_ANNOUNCE'
+            ELSE N'CREATE_AND_CONFIGURE'
+        END THEN CAST(1 AS BIT)
+        ELSE CAST(0 AS BIT)
+    END AS is_stage_synchronized,
+    e.is_active
+FROM management_schema.exam e
+INNER JOIN management_schema.school_class sc
+    ON sc.class_id = e.class_id
+INNER JOIN management_schema.section sec
+    ON sec.section_id = e.section_id
+LEFT JOIN (
+    SELECT exam_id, COUNT(1) AS scheduled_papers_count
+    FROM management_schema.exam_schedule
+    WHERE is_active = 1
+    GROUP BY exam_id
+) sched
+    ON sched.exam_id = e.exam_id
+LEFT JOIN (
+    SELECT
+        es.exam_id,
+        COUNT(er.exam_result_id) AS results_recorded_count,
+        SUM(CASE WHEN er.published_at IS NOT NULL THEN 1 ELSE 0 END) AS results_published_count
+    FROM management_schema.exam_schedule es
+    INNER JOIN student_schema.exam_result er
+        ON er.exam_schedule_id = es.exam_schedule_id
+    WHERE es.is_active = 1 AND er.is_active = 1
+    GROUP BY es.exam_id
+) res
+    ON res.exam_id = e.exam_id;
+GO
+
 
 
 /* END INLINE MIGRATION: 017_exam.sql */
@@ -849,6 +1543,7 @@ GO
     - Student documents rule: .cursor/rules/24-student-documents-mongodb.mdc
 
     Rollback:
+    - DROP TABLE student_schema.student_medical;
     - DROP TABLE student_schema.student_guardian;
     - DROP TABLE student_schema.student;
 */
@@ -885,14 +1580,15 @@ BEGIN
         status_effective_date  DATE            NULL,
         mobile_number          NVARCHAR(20)    NULL,
         email_address          NVARCHAR(254)   NULL,
-        address_line_1         NVARCHAR(200)   NULL,
-        address_line_2         NVARCHAR(200)   NULL,
+        temporary_address_line_1 NVARCHAR(200)   NULL,
+        permanent_address_line_1 NVARCHAR(200)   NULL,
         landmark               NVARCHAR(150)   NULL,
         city                   NVARCHAR(100)   NULL,
         district               NVARCHAR(100)   NULL,
         state                  NVARCHAR(100)   NULL,
         postal_code            NVARCHAR(20)    NULL,
         country                NVARCHAR(100)   NULL,
+        identification_marks   NVARCHAR(MAX)   NULL,
         is_active              BIT             NOT NULL CONSTRAINT DF_student_is_active DEFAULT (1),
         created_at             DATETIME2(0)    NOT NULL CONSTRAINT DF_student_created_at DEFAULT (SYSUTCDATETIME()),
         created_by             BIGINT          NOT NULL,
@@ -910,7 +1606,8 @@ BEGIN
         CONSTRAINT FK_student_class_scope FOREIGN KEY (school_id, class_id) REFERENCES management_schema.school_class (school_id, class_id),
         CONSTRAINT FK_student_section_scope FOREIGN KEY (class_id, section_id) REFERENCES management_schema.section (class_id, section_id),
         CONSTRAINT FK_student_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id),
-        CONSTRAINT FK_student_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)
+        CONSTRAINT FK_student_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id),
+        CONSTRAINT CK_student_identification_marks_json CHECK (identification_marks IS NULL OR ISJSON(identification_marks) = 1)
     );
 END;
 GO
@@ -954,6 +1651,39 @@ BEGIN
     CREATE NONCLUSTERED INDEX IX_student_roll_number
         ON student_schema.student (school_id, academic_year_id, class_id, section_id, roll_number)
         WHERE roll_number IS NOT NULL;
+END;
+GO
+
+IF OBJECT_ID(N'student_schema.student', N'U') IS NOT NULL
+BEGIN
+    IF COL_LENGTH(N'student_schema.student', N'identification_marks') IS NULL
+    BEGIN
+        ALTER TABLE student_schema.student
+            ADD identification_marks NVARCHAR(MAX) NULL;
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.check_constraints 
+        WHERE name = N'CK_student_identification_marks_json' 
+          AND parent_object_id = OBJECT_ID(N'student_schema.student')
+    )
+    BEGIN
+        ALTER TABLE student_schema.student WITH CHECK
+            ADD CONSTRAINT CK_student_identification_marks_json 
+            CHECK (identification_marks IS NULL OR ISJSON(identification_marks) = 1);
+    END;
+
+    IF COL_LENGTH(N'student_schema.student', N'address_line_1') IS NOT NULL 
+       AND COL_LENGTH(N'student_schema.student', N'temporary_address_line_1') IS NULL
+    BEGIN
+        EXEC sp_rename N'student_schema.student.address_line_1', N'temporary_address_line_1', N'COLUMN';
+    END;
+
+    IF COL_LENGTH(N'student_schema.student', N'address_line_2') IS NOT NULL 
+       AND COL_LENGTH(N'student_schema.student', N'permanent_address_line_1') IS NULL
+    BEGIN
+        EXEC sp_rename N'student_schema.student.address_line_2', N'permanent_address_line_1', N'COLUMN';
+    END;
 END;
 GO
 
@@ -1022,6 +1752,80 @@ BEGIN
     CREATE UNIQUE NONCLUSTERED INDEX UX_student_guardian_primary_contact
         ON student_schema.student_guardian (student_id)
         WHERE is_primary_contact = 1 AND is_active = 1;
+END;
+GO
+
+/* -------------------------------------------------------------------------- */
+/* student_schema.student_medical                                             */
+/* -------------------------------------------------------------------------- */
+
+IF OBJECT_ID(N'student_schema.student_medical', N'U') IS NULL
+BEGIN
+    CREATE TABLE student_schema.student_medical
+    (
+        medical_id                     BIGINT          NOT NULL IDENTITY(1, 1),
+        student_id                     BIGINT          NOT NULL,
+        blood_group                    NVARCHAR(10)    NULL,
+        chronic_conditions             NVARCHAR(500)   NULL,
+        regular_medications            NVARCHAR(500)   NULL,
+        medication_dosage              NVARCHAR(300)   NULL,
+        allergies                      NVARCHAR(500)   NULL,
+        allergy_severity               NVARCHAR(30)    NULL,
+        reaction_symptoms              NVARCHAR(500)   NULL,
+        alert_severity                 NVARCHAR(30)    NOT NULL CONSTRAINT DF_student_medical_alert_severity DEFAULT (N'NONE'),
+        emergency_action_protocol      NVARCHAR(1000)  NULL,
+        dietary_restrictions           NVARCHAR(500)   NULL,
+        doctor_name                    NVARCHAR(150)   NULL,
+        doctor_phone                   NVARCHAR(20)    NULL,
+        clinic_name                    NVARCHAR(200)   NULL,
+        insurance_provider             NVARCHAR(150)   NULL,
+        insurance_policy_number        NVARCHAR(100)   NULL,
+        insurance_verification_status  NVARCHAR(30)    NOT NULL CONSTRAINT DF_student_medical_ins_status DEFAULT (N'PENDING'),
+        is_active                      BIT             NOT NULL CONSTRAINT DF_student_medical_is_active DEFAULT (1),
+        created_at                     DATETIME2(0)    NOT NULL CONSTRAINT DF_student_medical_created_at DEFAULT (SYSUTCDATETIME()),
+        created_by                     BIGINT          NULL,
+        updated_at                     DATETIME2(0)    NOT NULL CONSTRAINT DF_student_medical_updated_at DEFAULT (SYSUTCDATETIME()),
+        updated_by                     BIGINT          NULL,
+        row_version                    ROWVERSION      NOT NULL,
+        CONSTRAINT PK_student_medical PRIMARY KEY CLUSTERED (medical_id),
+        CONSTRAINT UQ_student_medical_student UNIQUE NONCLUSTERED (student_id),
+        CONSTRAINT FK_student_medical_student FOREIGN KEY (student_id) REFERENCES student_schema.student (student_id),
+        CONSTRAINT FK_student_medical_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id),
+        CONSTRAINT FK_student_medical_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id),
+        CONSTRAINT CK_student_medical_blood_group CHECK
+            (blood_group IS NULL OR blood_group IN (N'A+', N'A-', N'B+', N'B-', N'AB+', N'AB-', N'O+', N'O-', N'UNKNOWN', N'NOT_SPECIFIED')),
+        CONSTRAINT CK_student_medical_allergy_severity CHECK
+            (allergy_severity IS NULL OR allergy_severity IN (N'MILD', N'MODERATE', N'SEVERE', N'LIFE_THREATENING')),
+        CONSTRAINT CK_student_medical_alert_severity CHECK
+            (alert_severity IN (N'NONE', N'LOW', N'MEDIUM', N'HIGH', N'CRITICAL')),
+        CONSTRAINT CK_student_medical_insurance_status CHECK
+            (insurance_verification_status IN (N'PENDING', N'VERIFIED', N'REJECTED', N'EXPIRED', N'NOT_APPLICABLE'))
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_student_medical_alert_severity'
+      AND object_id = OBJECT_ID(N'student_schema.student_medical')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_student_medical_alert_severity
+        ON student_schema.student_medical (alert_severity)
+        INCLUDE (student_id, allergies, chronic_conditions, emergency_action_protocol)
+        WHERE alert_severity IN (N'HIGH', N'CRITICAL') AND is_active = 1;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_student_medical_insurance_status'
+      AND object_id = OBJECT_ID(N'student_schema.student_medical')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_student_medical_insurance_status
+        ON student_schema.student_medical (insurance_verification_status)
+        INCLUDE (student_id, insurance_provider, insurance_policy_number);
 END;
 GO
 
@@ -1213,6 +2017,10 @@ BEGIN
         assessment_type        NVARCHAR(50)    NOT NULL,
         assessment_date        DATE            NOT NULL CONSTRAINT DF_assessment_date DEFAULT (CAST(SYSUTCDATETIME() AS DATE)),
         max_marks              DECIMAL(6, 2)   NOT NULL,
+        chapter_ids            NVARCHAR(MAX)   NULL,
+        chapter_names          NVARCHAR(MAX)   NULL,
+        topic_ids              NVARCHAR(MAX)   NULL,
+        topic_names            NVARCHAR(MAX)   NULL,
         is_active              BIT             NOT NULL CONSTRAINT DF_assessment_is_active DEFAULT (1),
         created_at             DATETIME2(0)    NOT NULL CONSTRAINT DF_assessment_created_at DEFAULT (SYSUTCDATETIME()),
         created_by             BIGINT          NOT NULL,
@@ -1221,7 +2029,15 @@ BEGIN
         row_version            ROWVERSION      NOT NULL,
         CONSTRAINT PK_assessment PRIMARY KEY CLUSTERED (assessment_id),
         CONSTRAINT CK_assessment_type CHECK
-            (assessment_type IN (N'PROJECT_WORK', N'PROJECT', N'SLIP_TEST', N'QUIZ', N'OTHER')),
+            (assessment_type IN (N'UNIT_TEST', N'PROJECT_WORK', N'SLIP_TEST', N'QUIZ', N'OTHER')),
+        CONSTRAINT CK_assessment_chapter_ids_json CHECK
+            (chapter_ids IS NULL OR ISJSON(chapter_ids) = 1),
+        CONSTRAINT CK_assessment_chapter_names_json CHECK
+            (chapter_names IS NULL OR ISJSON(chapter_names) = 1),
+        CONSTRAINT CK_assessment_topic_ids_json CHECK
+            (topic_ids IS NULL OR ISJSON(topic_ids) = 1),
+        CONSTRAINT CK_assessment_topic_names_json CHECK
+            (topic_names IS NULL OR ISJSON(topic_names) = 1),
         CONSTRAINT CK_assessment_max_marks CHECK (max_marks > 0),
         CONSTRAINT FK_assessment_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
         CONSTRAINT FK_assessment_academic_year_scope FOREIGN KEY (school_id, academic_year_id)
@@ -1400,6 +2216,8 @@ BEGIN
         title              NVARCHAR(200)   NOT NULL,
         description        NVARCHAR(MAX)   NULL,
         target_audience    NVARCHAR(100)   NOT NULL CONSTRAINT DF_announcement_target_audience DEFAULT (N'ALL'),
+        venue              NVARCHAR(200)   NULL,
+        priority_level     NVARCHAR(20)    NOT NULL CONSTRAINT DF_announcement_priority_level DEFAULT (N'MEDIUM'),
         registration_url   NVARCHAR(2048)  NULL,
         start_date         DATE            NULL,
         end_date           DATE            NULL,
@@ -1413,6 +2231,8 @@ BEGIN
         CONSTRAINT PK_announcement PRIMARY KEY CLUSTERED (announcement_id),
         CONSTRAINT CK_announcement_type CHECK
             (announcement_type IN (N'EVENT', N'ACADEMIC', N'NOTICE')),
+        CONSTRAINT CK_announcement_priority_level CHECK
+            (priority_level IN (N'LOW', N'MEDIUM', N'HIGH', N'URGENT')),
         CONSTRAINT CK_announcement_sub_category CHECK
             (
                 (announcement_type = N'ACADEMIC' AND sub_category IN (N'EXAMS', N'SYLLABUS', N'TIMETABLE'))
@@ -1446,6 +2266,16 @@ BEGIN
     BEGIN
         ALTER TABLE management_schema.announcement
             ADD sub_category NVARCHAR(50) NOT NULL CONSTRAINT DF_announcement_sub_category DEFAULT (N'STUDENT_INSTRUCTIONS');
+    END;
+    IF COL_LENGTH(N'management_schema.announcement', N'venue') IS NULL
+    BEGIN
+        ALTER TABLE management_schema.announcement
+            ADD venue NVARCHAR(200) NULL;
+    END;
+    IF COL_LENGTH(N'management_schema.announcement', N'priority_level') IS NULL
+    BEGIN
+        ALTER TABLE management_schema.announcement
+            ADD priority_level NVARCHAR(20) NOT NULL CONSTRAINT DF_announcement_priority_level DEFAULT (N'MEDIUM');
     END;
     IF COL_LENGTH(N'management_schema.announcement', N'registration_url') IS NULL
     BEGIN
@@ -1622,6 +2452,45 @@ IF NOT EXISTS (
 BEGIN
     CREATE NONCLUSTERED INDEX IX_announcement_type_sub_category
         ON management_schema.announcement (branch_id, announcement_type, sub_category, publish_at)
+        WHERE is_active = 1;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_announcement_branch_venue'
+      AND object_id = OBJECT_ID(N'management_schema.announcement')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_announcement_branch_venue
+        ON management_schema.announcement (branch_id, venue, start_date)
+        WHERE venue IS NOT NULL AND is_active = 1;
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.announcement', N'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.check_constraints
+        WHERE name = N'CK_announcement_priority_level'
+          AND parent_object_id = OBJECT_ID(N'management_schema.announcement')
+    )
+    BEGIN
+        ALTER TABLE management_schema.announcement
+            ADD CONSTRAINT CK_announcement_priority_level
+            CHECK (priority_level IN (N'LOW', N'MEDIUM', N'HIGH', N'URGENT'));
+    END;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_announcement_branch_priority_publish'
+      AND object_id = OBJECT_ID(N'management_schema.announcement')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_announcement_branch_priority_publish
+        ON management_schema.announcement (school_id, branch_id, priority_level, publish_at)
         WHERE is_active = 1;
 END;
 GO
@@ -3042,6 +3911,10 @@ CREATE TABLE library_schema.library_book
     category               NVARCHAR(100)   NOT NULL,
     language               NVARCHAR(50)    NOT NULL,
     edition                NVARCHAR(50)    NULL,
+    isbn                   NVARCHAR(20)    NULL,
+    publisher              NVARCHAR(150)   NULL,
+    publication_year       INT             NULL,
+    location               NVARCHAR(100)   NULL,
     description            NVARCHAR(MAX)   NULL,
     total_copies           INT             NOT NULL CONSTRAINT DF_library_book_total_copies DEFAULT (0),
     available_copies       INT             NOT NULL CONSTRAINT DF_library_book_available_copies DEFAULT (0),
@@ -3065,6 +3938,8 @@ CREATE TABLE library_schema.library_book
     CONSTRAINT CK_library_book_total_copies CHECK (total_copies >= 0),
     CONSTRAINT CK_library_book_available_copies CHECK (available_copies >= 0),
     CONSTRAINT CK_library_book_available_lte_total CHECK (available_copies <= total_copies),
+    CONSTRAINT CK_library_book_publication_year CHECK
+        (publication_year IS NULL OR (publication_year >= 1500 AND publication_year <= YEAR(SYSUTCDATETIME()) + 1)),
 
     -- Foreign Keys
     CONSTRAINT FK_library_book_school FOREIGN KEY (school_id)
@@ -3078,10 +3953,87 @@ CREATE TABLE library_schema.library_book
 );
 GO
 
+IF OBJECT_ID(N'library_schema.library_book', N'U') IS NOT NULL
+BEGIN
+    SET XACT_ABORT ON;
+
+    IF COL_LENGTH(N'library_schema.library_book', N'isbn') IS NULL
+    BEGIN
+        ALTER TABLE library_schema.library_book
+            ADD isbn NVARCHAR(20) NULL;
+    END;
+
+    IF COL_LENGTH(N'library_schema.library_book', N'publisher') IS NULL
+    BEGIN
+        ALTER TABLE library_schema.library_book
+            ADD publisher NVARCHAR(150) NULL;
+    END;
+
+    IF COL_LENGTH(N'library_schema.library_book', N'publication_year') IS NULL
+    BEGIN
+        ALTER TABLE library_schema.library_book
+            ADD publication_year INT NULL;
+    END;
+
+    IF COL_LENGTH(N'library_schema.library_book', N'location') IS NULL
+    BEGIN
+        ALTER TABLE library_schema.library_book
+            ADD location NVARCHAR(100) NULL;
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.check_constraints
+        WHERE name = N'CK_library_book_publication_year'
+          AND parent_object_id = OBJECT_ID(N'library_schema.library_book')
+    )
+    BEGIN
+        ALTER TABLE library_schema.library_book
+            WITH CHECK ADD CONSTRAINT CK_library_book_publication_year
+            CHECK (publication_year IS NULL OR (publication_year >= 1500 AND publication_year <= YEAR(SYSUTCDATETIME()) + 1));
+    END;
+END;
+GO
+
 -- Catalog search & browse index
 CREATE NONCLUSTERED INDEX IX_library_book_branch_search
     ON library_schema.library_book (school_id, branch_id, subject, category, language, is_active)
     INCLUDE (title, author, total_copies, available_copies);
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_library_book_isbn'
+      AND object_id = OBJECT_ID(N'library_schema.library_book')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_library_book_isbn
+        ON library_schema.library_book (isbn)
+        WHERE isbn IS NOT NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_library_book_location'
+      AND object_id = OBJECT_ID(N'library_schema.library_book')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_library_book_location
+        ON library_schema.library_book (school_id, branch_id, location)
+        WHERE location IS NOT NULL AND is_active = 1;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_library_book_publisher_year'
+      AND object_id = OBJECT_ID(N'library_schema.library_book')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_library_book_publisher_year
+        ON library_schema.library_book (publisher, publication_year)
+        WHERE is_active = 1;
+END;
 GO
 
 /* -------------------------------------------------------------------------- */
