@@ -218,3 +218,38 @@ def test_announcement_update_and_feed_item():
     assert feed.venue == "Main Convention Hall"
     assert feed.priority_level == PriorityLevel.HIGH
     assert feed.sub_category == AnnouncementSubCategory.ALUMNI_EVENTS
+
+
+def test_announcement_status_enum_allows_only_draft_published_completed():
+    assert [s.value for s in AnnouncementStatus] == ["DRAFT", "PUBLISHED", "COMPLETED"]
+
+    created = AnnouncementCreate(
+        school_id=1,
+        branch_id=1,
+        academic_year_id=1,
+        announcement_type=AnnouncementType.EVENT,
+        sub_category=AnnouncementSubCategory.SPORTS,
+        title="Completed Athletics Meet",
+        start_date=date(2026, 11, 1),
+        end_date=date(2026, 11, 2),
+        publish_at=datetime(2026, 10, 20, 9, 0, 0),
+        status=AnnouncementStatus.COMPLETED,
+    )
+    assert created.status == AnnouncementStatus.COMPLETED
+
+    updated = AnnouncementUpdate(status=AnnouncementStatus.COMPLETED)
+    assert updated.status == AnnouncementStatus.COMPLETED
+
+    feed = AnnouncementEventFeedItem(
+        announcement_id=11,
+        branch_id=1,
+        announcement_type=AnnouncementType.EVENT,
+        sub_category=AnnouncementSubCategory.SPORTS,
+        title="Completed Athletics Meet",
+        target_audience="ALL",
+        status=AnnouncementStatus.COMPLETED,
+    )
+    assert feed.status == AnnouncementStatus.COMPLETED
+
+    with pytest.raises(ValidationError):
+        AnnouncementUpdate(status="ARCHIVED")

@@ -449,6 +449,25 @@ IF EXISTS (
     INSERT INTO #schema_test_failures (test_name, detail)
     VALUES (N'announcement_priority_valid', N'management_schema.announcement contains rows with invalid priority_level');
 
+IF NOT EXISTS (
+    SELECT 1 FROM sys.check_constraints
+    WHERE name = N'CK_announcement_status'
+      AND parent_object_id = OBJECT_ID(N'management_schema.announcement')
+      AND definition LIKE N'%DRAFT%'
+      AND definition LIKE N'%PUBLISHED%'
+      AND definition LIKE N'%COMPLETED%'
+      AND definition NOT LIKE N'%ARCHIVED%'
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'announcement_status_check', N'CK_announcement_status must allow only DRAFT, PUBLISHED, COMPLETED');
+
+IF EXISTS (
+    SELECT 1 FROM management_schema.announcement
+    WHERE status NOT IN (N'DRAFT', N'PUBLISHED', N'COMPLETED')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'announcement_status_valid', N'management_schema.announcement contains rows with invalid status');
+
 IF EXISTS (SELECT 1 FROM #schema_test_failures)
 BEGIN
     SELECT test_name, detail FROM #schema_test_failures;

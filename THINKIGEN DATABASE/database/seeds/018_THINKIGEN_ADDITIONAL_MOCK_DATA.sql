@@ -669,7 +669,7 @@ BEGIN TRY
     (@BranchId1, N'ACADEMIC', N'TIMETABLE',
      N'Official 9-Week Extended Master Instructional Timetable 2026',
      N'The administrative directorate has published the fully synchronized instructional timetable running from Oct 19 through Dec 19.',
-     N'ALL', NULL, '2026-10-19', '2026-10-24', '2026-10-13T08:00:00', N'PUBLISHED'),
+     N'ALL', NULL, '2026-10-19', '2026-12-19', '2026-10-13T08:00:00', N'PUBLISHED'),
 
     (@BranchId1, N'ACADEMIC', N'TIMETABLE',
      N'Winter Session Period Timing & Daily Assembly Schedule Notification',
@@ -680,17 +680,17 @@ BEGIN TRY
     (@BranchId1, N'NOTICE', N'STUDENT_INSTRUCTIONS',
      N'Mandatory Winter Blazer, Tie & Uniform Protocol',
      N'All enrolled students must wear the approved Thinkigen navy winter blazer, sweater, and formal tie starting Monday, November 16.',
-     N'STUDENTS', NULL, '2026-11-16', '2026-11-21', '2026-11-02T08:00:00', N'PUBLISHED'),
+     N'STUDENTS', NULL, '2026-11-16', '2027-02-28', '2026-11-02T08:00:00', N'PUBLISHED'),
 
     (@BranchId1, N'NOTICE', N'STUDENT_INSTRUCTIONS',
      N'Automated RFID Smart Card Campus Entry Turnstile Guidelines',
      N'Students must display RFID badges visibly when passing through turnstiles and entering school transport buses.',
-     N'ALL', NULL, '2026-10-26', '2026-10-31', '2026-10-26T07:30:00', N'PUBLISHED'),
+     N'ALL', NULL, '2026-10-26', '2027-03-31', '2026-10-26T07:30:00', N'PUBLISHED'),
 
     (@BranchId1, N'NOTICE', N'STUDENT_INSTRUCTIONS',
      N'Central Library Circulation Regulations & Digital E-Book Access',
      N'Updated circulation norms for borrowing hardbound and digital books. Maximum borrowing duration is 14 calendar days per book.',
-     N'STUDENTS', NULL, '2026-11-04', '2026-11-07', '2026-10-28T09:30:00', N'PUBLISHED'),
+     N'STUDENTS', NULL, '2026-11-04', '2027-03-31', '2026-10-28T09:30:00', N'PUBLISHED'),
 
     -- NOTICE -> OTHER (3 rows)
     (@BranchId1, N'NOTICE', N'OTHER',
@@ -790,7 +790,69 @@ BEGIN TRY
     (@BranchId2, N'EVENT', N'ALUMNI_EVENTS',
      N'Global Higher Studies & Scholarship Guidance by North Campus Alumni',
      N'Alumni scholars studying in premier domestic and international universities share application and scholarship strategies.',
-     N'ALL', @DefaultRegUrl, '2026-12-19', '2026-12-19', '2026-11-27T14:00:00', N'PUBLISHED');
+     N'ALL', @DefaultRegUrl, '2026-12-19', '2026-12-19', '2026-11-27T14:00:00', N'PUBLISHED'),
+
+    -- Additional Ongoing PUBLISHED Announcements for Branch 1 (Central Campus)
+    (@BranchId1, N'ACADEMIC', N'EXAMS',
+     N'Central Campus Term-2 Practical Lab Viva & Internal Assessment Window',
+     N'Ongoing science and computer laboratory practical evaluations for Classes 8-10 at Central Campus.',
+     N'STUDENTS', NULL, '2026-11-28', '2026-12-12', '2026-11-20T09:00:00', N'PUBLISHED'),
+
+    (@BranchId1, N'NOTICE', N'OTHER',
+     N'Central Campus Winter Book Fair & Digital Library Reading Week',
+     N'Browse curated STEM, fiction, and competitive-exam collections at the Central Library Reading Hall.',
+     N'ALL', @DefaultRegUrl, '2026-11-29', '2026-12-08', '2026-11-22T09:00:00', N'PUBLISHED'),
+
+    (@BranchId1, N'EVENT', N'SPORTS',
+     N'Central Campus Inter-House Winter Badminton & Table Tennis League',
+     N'Daily knockout and league fixtures underway in the Central Indoor Sports Complex.',
+     N'STUDENTS', @DefaultRegUrl, '2026-11-29', '2026-12-07', '2026-11-21T09:00:00', N'PUBLISHED'),
+
+    (@BranchId1, N'EVENT', N'ALUMNI_EVENTS',
+     N'Central Campus Alumni Career Mentoring & Mock Interview Week',
+     N'Live 1-on-1 mentoring and portfolio review sessions hosted by Central Campus alumni.',
+     N'STUDENTS', @DefaultRegUrl, '2026-11-30', '2026-12-10', '2026-11-24T09:00:00', N'PUBLISHED'),
+
+    -- Ongoing PUBLISHED Announcements for Branch 2 (North Campus) across all categories
+    (@BranchId2, N'ACADEMIC', N'EXAMS',
+     N'North Campus Term-2 Practical Assessment & Project Viva Schedule',
+     N'Subject teachers are conducting practical and project viva assessments at North Campus laboratories.',
+     N'STUDENTS', NULL, '2026-11-28', '2026-12-12', '2026-11-20T09:00:00', N'PUBLISHED'),
+
+    (@BranchId2, N'ACADEMIC', N'SYLLABUS',
+     N'North Campus Term-2 Unified Revision Modules & Mock Papers Active',
+     N'Downloadable revision guides and topic checklists are live for all North Campus classes.',
+     N'STUDENTS', NULL, '2026-11-25', '2027-02-28', '2026-11-18T09:00:00', N'PUBLISHED'),
+
+    (@BranchId2, N'ACADEMIC', N'TIMETABLE',
+     N'North Campus Winter Assembly & Extended Lab Timetable Active',
+     N'Updated morning assembly timings and extended practical lab blocks currently in effect at North Campus.',
+     N'ALL', NULL, '2026-11-24', '2026-12-20', '2026-11-15T09:00:00', N'PUBLISHED'),
+
+    (@BranchId2, N'NOTICE', N'STUDENT_INSTRUCTIONS',
+     N'North Campus Transport Gate & RFID Boarding Verification Active',
+     N'Students must scan RFID badges on boarding North Campus buses and entering morning classrooms.',
+     N'ALL', NULL, '2026-11-20', '2027-03-31', '2026-11-12T08:00:00', N'PUBLISHED'),
+
+    (@BranchId2, N'NOTICE', N'OTHER',
+     N'North Campus Annual Health, Dental & Vision Screening Camp',
+     N'Pediatric and vision screening booths open across this week for North Campus students.',
+     N'ALL', @DefaultRegUrl, '2026-11-29', '2026-12-06', '2026-11-22T09:00:00', N'PUBLISHED'),
+
+    (@BranchId2, N'EVENT', N'SPORTS',
+     N'North Campus Inter-Section Football & Basketball Winter Cup',
+     N'Afternoon league matches underway across North Campus turf grounds and basketball courts.',
+     N'STUDENTS', @DefaultRegUrl, '2026-11-29', '2026-12-08', '2026-11-21T09:00:00', N'PUBLISHED'),
+
+    (@BranchId2, N'EVENT', N'CULTURAL',
+     N'North Campus Performing Arts, Choir & Theatre Rehearsal Week',
+     N'Active stage rehearsals and preliminary showcases for the North Campus cultural festival.',
+     N'ALL', @DefaultRegUrl, '2026-11-30', '2026-12-09', '2026-11-24T09:00:00', N'PUBLISHED'),
+
+    (@BranchId2, N'EVENT', N'ALUMNI_EVENTS',
+     N'North Campus Alumni STEM & Startup Mentorship Sessions',
+     N'Ongoing alumni workshops guiding North Campus senior students on engineering, biotech, and design.',
+     N'STUDENTS', @DefaultRegUrl, '2026-11-30', '2026-12-12', '2026-11-23T09:00:00', N'PUBLISHED');
 
     INSERT INTO management_schema.announcement
         (school_id, branch_id, academic_year_id, announcement_type, sub_category,
@@ -801,7 +863,11 @@ BEGIN TRY
         ca.announcement_type, ca.sub_category,
         ca.title, ca.description, ca.target_audience, ca.registration_url,
         ca.start_date, ca.end_date, ca.publish_at, 
-        CASE WHEN ISNULL(ca.end_date, ca.start_date) < CAST(GETUTCDATE() AS DATE) THEN N'ARCHIVED' ELSE ca.status END AS status,
+        CASE
+            WHEN ca.start_date IS NOT NULL AND ca.start_date > CAST(SYSUTCDATETIME() AS DATE) THEN N'DRAFT'
+            WHEN COALESCE(ca.end_date, ca.start_date) IS NOT NULL AND COALESCE(ca.end_date, ca.start_date) < CAST(SYSUTCDATETIME() AS DATE) THEN N'COMPLETED'
+            ELSE N'PUBLISHED'
+        END AS status,
         1 AS is_active,
         @AdminUserId
     FROM #CategorizedAnnouncements ca

@@ -265,7 +265,11 @@ BEGIN TRY
             se.start_date,
             se.end_date,
             SYSUTCDATETIME(),
-            CASE WHEN ISNULL(se.end_date, se.start_date) < CAST(GETUTCDATE() AS DATE) THEN N'ARCHIVED' ELSE N'PUBLISHED' END,
+            CASE
+                WHEN se.start_date IS NOT NULL AND se.start_date > CAST(SYSUTCDATETIME() AS DATE) THEN N'DRAFT'
+                WHEN COALESCE(se.end_date, se.start_date) < CAST(SYSUTCDATETIME() AS DATE) THEN N'COMPLETED'
+                ELSE N'PUBLISHED'
+            END,
             1,
             SYSUTCDATETIME(),
             @AdminUserId,

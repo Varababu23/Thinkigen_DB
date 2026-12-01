@@ -12,7 +12,7 @@ All domain tables and schema modifications are organized cleanly by domain in ca
 | `004_teacher.sql` | Teachers | teacher (subject_department_id, HOD linkage), teacher_subject_assignment (effective_from, effective_to) |
 | `005_student.sql` | Students | student (identification_marks JSON, temporary/permanent addresses), student_guardian, exam_result, student_medical |
 | `006_assessment.sql` | Assignments | assignment, assignment_status |
-| `007_announcement.sql` | Announcements | announcement (venue, priority_level) |
+| `007_announcement.sql` | Announcements | announcement (venue, priority_level, DRAFT/PUBLISHED/COMPLETED status) |
 | `008_timetable.sql` | Timetable | timetable, timetable_period |
 | `009_homework.sql` | Homework | homework, homework_status |
 | `010_attendance.sql` | Attendance | student_attendance |

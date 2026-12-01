@@ -241,13 +241,13 @@ BEGIN TRY
              N'Career Explorer: Pathways in Software Engineering & AI',
              N'Career mentorship session led by distinguished alumni Priya Sharma and Aditya Varma.',
              N'ALL', N'https://events.example.com/register?id=career-explorer-alumni',
-             '2026-10-15', '2026-10-15', '2026-10-01T09:00:00', N'ARCHIVED', 1, @AdminUserId),
+             '2026-10-15', '2026-10-15', '2026-10-01T09:00:00', N'COMPLETED', 1, @AdminUserId),
 
             (1, 1, 1, N'EVENT', N'ALUMNI_EVENTS',
              N'Class 10 Batch 2021 & 2022 5-Year Reunion & Networking Evening',
              N'Grand reunion gathering for alumni batches at the central campus amphitheatre.',
              N'ALL', N'https://events.example.com/register?id=reunion-2026',
-             '2026-11-20', '2026-11-20', '2026-10-15T09:00:00', N'PUBLISHED', 1, @AdminUserId),
+             '2026-11-20', '2026-11-20', '2026-10-15T09:00:00', N'COMPLETED', 1, @AdminUserId),
 
             (2, 3, 2, N'EVENT', N'ALUMNI_EVENTS',
              N'Annual Distinguished Alumni Leadership Awards',

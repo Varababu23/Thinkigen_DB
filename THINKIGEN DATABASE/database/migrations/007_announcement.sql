@@ -10,6 +10,8 @@
       * ACADEMIC  -> EXAMS, SYLLABUS, TIMETABLE
       * NOTICE    -> STUDENT_INSTRUCTIONS, OTHER
       * EVENT     -> SPORTS, CULTURAL, ALUMNI_EVENTS
+    - Status lifecycle: DRAFT, PUBLISHED, COMPLETED (no ARCHIVED;
+      status transition logic handled by the backend API)
     - Registration: optional HTTPS registration URL stored in this table only
     - Attachments: MongoDB + Blob Storage only (no SQL attachment table or blob_id)
     - No row_version on this table per approved design
@@ -57,7 +59,7 @@ BEGIN
         CONSTRAINT CK_announcement_registration_url CHECK
             (registration_url IS NULL OR registration_url LIKE N'https://%'),
         CONSTRAINT CK_announcement_status CHECK
-            (status IN (N'DRAFT', N'PUBLISHED', N'ARCHIVED')),
+            (status IN (N'DRAFT', N'PUBLISHED', N'COMPLETED')),
         CONSTRAINT CK_announcement_date_range CHECK
             (end_date IS NULL OR start_date IS NULL OR end_date >= start_date),
         CONSTRAINT FK_announcement_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
@@ -307,5 +309,44 @@ BEGIN
     CREATE NONCLUSTERED INDEX IX_announcement_branch_priority_publish
         ON management_schema.announcement (school_id, branch_id, priority_level, publish_at)
         WHERE is_active = 1;
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.announcement', N'U') IS NOT NULL
+BEGIN
+    SET XACT_ABORT ON;
+
+    -- Remediate legacy ARCHIVED rows before applying the 3-status constraint
+    UPDATE management_schema.announcement
+    SET status = N'COMPLETED',
+        updated_at = SYSUTCDATETIME()
+    WHERE status = N'ARCHIVED';
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM sys.check_constraints
+        WHERE name = N'CK_announcement_status'
+          AND parent_object_id = OBJECT_ID(N'management_schema.announcement')
+          AND definition LIKE N'%DRAFT%'
+          AND definition LIKE N'%PUBLISHED%'
+          AND definition LIKE N'%COMPLETED%'
+          AND definition NOT LIKE N'%ARCHIVED%'
+    )
+    BEGIN
+        IF EXISTS (
+            SELECT 1
+            FROM sys.check_constraints
+            WHERE name = N'CK_announcement_status'
+              AND parent_object_id = OBJECT_ID(N'management_schema.announcement')
+        )
+        BEGIN
+            ALTER TABLE management_schema.announcement
+                DROP CONSTRAINT CK_announcement_status;
+        END;
+
+        ALTER TABLE management_schema.announcement
+            WITH CHECK ADD CONSTRAINT CK_announcement_status
+            CHECK (status IN (N'DRAFT', N'PUBLISHED', N'COMPLETED'));
+    END;
 END;
 GO

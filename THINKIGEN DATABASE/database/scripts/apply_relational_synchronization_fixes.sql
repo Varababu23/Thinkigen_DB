@@ -124,7 +124,11 @@ BEGIN TRY
         N'ALL', NULL,
         ev.start_date, ev.end_date,
         CAST(GETUTCDATE() AS DATETIME2(0)),
-        CASE WHEN ISNULL(ev.end_date, ev.start_date) < @CurrentDate THEN N'ARCHIVED' ELSE N'PUBLISHED' END,
+        CASE
+            WHEN ev.start_date IS NOT NULL AND ev.start_date > @CurrentDate THEN N'DRAFT'
+            WHEN COALESCE(ev.end_date, ev.start_date) < @CurrentDate THEN N'COMPLETED'
+            ELSE N'PUBLISHED'
+        END,
         CASE WHEN ISNULL(ev.end_date, ev.start_date) < @CurrentDate THEN 0 ELSE 1 END,
         @AdminUserId
     FROM (VALUES
@@ -647,15 +651,22 @@ BEGIN TRY
     PRINT N'';
     PRINT N'Step 7: Executing universal date-based is_active & status synchronization across all tables...';
 
-    -- 7.1 ANNOUNCEMENTS (All is_active = 1; status reflects ARCHIVED vs PUBLISHED)
+    -- 7.1 ANNOUNCEMENTS (All is_active = 1; only DRAFT, PUBLISHED, COMPLETED allowed)
     UPDATE a
     SET a.is_active = 1,
-        a.status    = CASE WHEN ISNULL(a.end_date, a.start_date) < @CurrentDate THEN N'ARCHIVED' ELSE N'PUBLISHED' END,
+        a.status    = CASE
+            WHEN a.start_date IS NOT NULL AND a.start_date > @CurrentDate THEN N'DRAFT'
+            WHEN COALESCE(a.end_date, a.start_date) IS NOT NULL AND COALESCE(a.end_date, a.start_date) < @CurrentDate THEN N'COMPLETED'
+            ELSE N'PUBLISHED'
+        END,
         a.updated_at = SYSUTCDATETIME()
     FROM management_schema.announcement a
     WHERE a.is_active <> 1
-       OR (ISNULL(a.end_date, a.start_date) < @CurrentDate AND a.status <> N'ARCHIVED')
-       OR (ISNULL(a.end_date, a.start_date) >= @CurrentDate AND a.status <> N'PUBLISHED');
+       OR a.status <> CASE
+            WHEN a.start_date IS NOT NULL AND a.start_date > @CurrentDate THEN N'DRAFT'
+            WHEN COALESCE(a.end_date, a.start_date) IS NOT NULL AND COALESCE(a.end_date, a.start_date) < @CurrentDate THEN N'COMPLETED'
+            ELSE N'PUBLISHED'
+        END;
 
     -- 7.2 ACADEMIC YEARS (All is_active = 1; is_current reflects active year)
     UPDATE ay
@@ -855,7 +866,7 @@ SELECT
     v.discrepancy_count AS [Discrepancy Count],
     CASE WHEN v.discrepancy_count = 0 THEN N'PASS (100% is_active = 1)' ELSE N'FAIL' END AS [Status]
 FROM (VALUES
-    (N'announcement', N'is_active', N'is_active=1 for all rows (status=ARCHIVED if past, PUBLISHED if upcoming)',
+    (N'announcement', N'is_active', N'is_active=1 for all rows (status=DRAFT/PUBLISHED/COMPLETED only)',
      (SELECT COUNT(*) FROM management_schema.announcement a 
       WHERE a.is_active <> 1)),
 
@@ -905,10 +916,11 @@ SELECT
     a.announcement_type AS [Announcement Type],
     a.sub_category      AS [Sub Category],
     COUNT(*)            AS [Total Count],
-    SUM(CASE WHEN a.is_active = 1 THEN 1 ELSE 0 END) AS [Active (Upcoming/Ongoing)],
-    SUM(CASE WHEN a.is_active = 0 THEN 1 ELSE 0 END) AS [Inactive (Archived)],
+    SUM(CASE WHEN a.is_active = 1 THEN 1 ELSE 0 END) AS [Active],
+    SUM(CASE WHEN a.is_active = 0 THEN 1 ELSE 0 END) AS [Inactive],
+    SUM(CASE WHEN a.status = N'DRAFT' THEN 1 ELSE 0 END)     AS [Draft Status],
     SUM(CASE WHEN a.status = N'PUBLISHED' THEN 1 ELSE 0 END) AS [Published Status],
-    SUM(CASE WHEN a.status = N'ARCHIVED' THEN 1 ELSE 0 END)  AS [Archived Status],
+    SUM(CASE WHEN a.status = N'COMPLETED' THEN 1 ELSE 0 END) AS [Completed Status],
     CASE 
         WHEN a.sub_category = N'SPORTS' THEN N'sports_schema.student_sport_history (FK + Title + Date + Status)'
         WHEN a.sub_category = N'CULTURAL' THEN N'student_schema.student_cultural_participation (FK + Title + Date + Role)'

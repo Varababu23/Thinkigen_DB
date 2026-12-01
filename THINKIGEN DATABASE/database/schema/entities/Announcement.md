@@ -37,7 +37,7 @@ For fixed planned non-working days, use `management_schema.holiday` (branch cale
 | start_date | DATE | YES | — | Event/holiday start |
 | end_date | DATE | YES | — | Event/holiday end |
 | publish_at | DATETIME2(0) | NO | — | Visibility datetime UTC |
-| status | NVARCHAR(20) | NO | — | DRAFT / PUBLISHED / ARCHIVED |
+| status | NVARCHAR(20) | NO | — | DRAFT / PUBLISHED / COMPLETED |
 | is_active | BIT | NO | 1 | Soft active |
 | created_at | DATETIME2(0) | NO | SYSUTCDATETIME() | |
 | created_by | BIGINT | NO | — | FK → users |
@@ -52,7 +52,7 @@ For fixed planned non-working days, use `management_schema.holiday` (branch cale
 | CK_announcement_sub_category | Enforces mapping per category: ACADEMIC (EXAMS, SYLLABUS, TIMETABLE), NOTICE (STUDENT_INSTRUCTIONS, OTHER), EVENT (SPORTS, CULTURAL, ALUMNI_EVENTS) |
 | CK_announcement_priority_level | priority_level IN ('LOW', 'MEDIUM', 'HIGH', 'URGENT') |
 | CK_announcement_registration_url | registration_url IS NULL OR registration_url LIKE 'https://%' |
-| CK_announcement_status | DRAFT, PUBLISHED, ARCHIVED |
+| CK_announcement_status | DRAFT, PUBLISHED, COMPLETED |
 | CK_announcement_date_range | end_date >= start_date when both set |
 
 ## Indexes
@@ -92,3 +92,10 @@ ORDER BY
     publish_at DESC;
 ```
 Venue queries filter by `branch_id`, `venue IS NOT NULL`, and `is_active = 1`.
+
+## Status Definitions
+
+Only 3 statuses are permitted (`ARCHIVED` is not used); runtime transition logic is implemented by the backend API team:
+- `DRAFT`: Announcement planned for future dates (not yet sent).
+- `PUBLISHED`: Announcement sent and currently active.
+- `COMPLETED`: Announcement deadline completed.

@@ -135,12 +135,12 @@ BEGIN TRY
         (1, N'EVENT', N'ALUMNI_EVENTS',
          N'Civil Services & Public Policy Conclave: Alumni in Governance',
          N'UPSC and State Service rank-holders from Thinkigen alumni pool share preparation strategies and public administration perspectives.',
-         N'STUDENTS', @DefaultRegUrl, '2026-11-08', '2026-11-08', '2026-10-15T10:30:00', N'PUBLISHED', N'TEACHER'),
+         N'STUDENTS', @DefaultRegUrl, '2026-11-29', '2026-12-06', '2026-10-15T10:30:00', N'PUBLISHED', N'TEACHER'),
 
         (2, N'EVENT', N'ALUMNI_EVENTS',
          N'Healthcare & Medical Frontiers: Alumni Doctors & Researchers Panel',
          N'Alumni practicing physicians, surgeons, and medical researchers interact with biology students regarding NEET, MBBS, and research careers.',
-         N'ALL', @DefaultRegUrl, '2026-10-31', '2026-10-31', '2026-10-05T11:00:00', N'PUBLISHED', N'TEACHER'),
+         N'ALL', @DefaultRegUrl, '2026-11-28', '2026-12-05', '2026-10-05T11:00:00', N'PUBLISHED', N'TEACHER'),
 
         (2, N'EVENT', N'ALUMNI_EVENTS',
          N'Alumni Arts & Creative Media Exhibition: Design, Film & Architecture',
@@ -206,7 +206,7 @@ BEGIN TRY
         (1, N'EVENT', N'SPORTS',
          N'Annual Inter-House Track and Field Athletics Championship 2026',
          N'Two days of sprint, relay, long jump, shot put, and hurdle competitions. House points will determine the coveted Championship Trophy.',
-         N'ALL', @DefaultRegUrl, '2026-11-19', '2026-11-20', '2026-10-25T08:00:00', N'PUBLISHED', N'ADMIN'),
+         N'ALL', @DefaultRegUrl, '2026-11-28', '2026-12-05', '2026-10-25T08:00:00', N'PUBLISHED', N'ADMIN'),
 
         (1, N'EVENT', N'SPORTS',
          N'Thinkigen Premier Football League: Senior Inter-Class Cup',
@@ -216,7 +216,7 @@ BEGIN TRY
         (2, N'EVENT', N'SPORTS',
          N'Inter-School Basketball Invitational Tournament (Boys & Girls)',
          N'Hosting 16 regional school teams for a three-day knockout tournament at our Olympic-dimension indoor basketball arena.',
-         N'ALL', @DefaultRegUrl, '2026-12-03', '2026-12-05', '2026-11-10T10:00:00', N'PUBLISHED', N'ADMIN'),
+         N'ALL', @DefaultRegUrl, '2026-11-29', '2026-12-05', '2026-11-10T10:00:00', N'PUBLISHED', N'ADMIN'),
 
         (2, N'EVENT', N'SPORTS',
          N'District Table Tennis Open: Singles and Doubles Knockout',
@@ -362,12 +362,12 @@ BEGIN TRY
         (1, N'EVENT', N'CULTURAL',
          N'Kavi Sammelan & Urdu Poetry Mushaira: Verse & Reflection',
          N'Recitations of classical and contemporary verse in Hindi, Urdu, and English by budding student bards.',
-         N'ALL', @DefaultRegUrl, '2026-10-09', '2026-10-09', '2026-09-22T15:00:00', N'PUBLISHED', N'TEACHER'),
+         N'ALL', @DefaultRegUrl, '2026-11-29', '2026-12-06', '2026-09-22T15:00:00', N'PUBLISHED', N'TEACHER'),
 
         (2, N'EVENT', N'CULTURAL',
          N'Annual Science & Innovation Expo: Working Models & AI Demos',
          N'Over 100 working STEM exhibits spanning robotics, solar energy, drone flight, and computer vision.',
-         N'ALL', @DefaultRegUrl, '2026-11-25', '2026-11-26', '2026-11-05T09:00:00', N'PUBLISHED', N'ADMIN'),
+         N'ALL', @DefaultRegUrl, '2026-11-28', '2026-12-04', '2026-11-05T09:00:00', N'PUBLISHED', N'ADMIN'),
 
         (3, N'EVENT', N'CULTURAL',
          N'Pottery & Ceramic Wheel Crafting Masterclass',
@@ -398,7 +398,7 @@ BEGIN TRY
         (1, N'ACADEMIC', N'EXAMS',
          N'Mid-Term Summative Examination Schedule & Guidelines',
          N'Official schedule for Class 8, 9 and 10 Mid-Term assessments. Hall tickets will be issued via the student portal.',
-         N'STUDENTS', NULL, '2026-09-15', '2026-09-26', '2026-08-25T09:00:00', N'PUBLISHED', N'TEACHER'),
+         N'STUDENTS', NULL, '2026-11-25', '2026-12-10', '2026-08-25T09:00:00', N'PUBLISHED', N'TEACHER'),
 
         (1, N'ACADEMIC', N'EXAMS',
          N'Board Practical Assessment & Science Lab Examination',
@@ -413,7 +413,7 @@ BEGIN TRY
         (2, N'ACADEMIC', N'EXAMS',
          N'Pre-Board Mock Examination-I Notification for Senior Classes',
          N'Simulated board exam conditions to assess readiness. Detailed question paper blueprint is attached in student resources.',
-         N'STUDENTS', NULL, '2026-12-05', '2026-12-18', '2026-11-15T09:00:00', N'PUBLISHED', N'TEACHER'),
+         N'STUDENTS', NULL, '2026-11-28', '2026-12-18', '2026-11-15T09:00:00', N'PUBLISHED', N'TEACHER'),
 
         (3, N'ACADEMIC', N'EXAMS',
          N'Diagnostic Aptitude Assessment & Math Olympiad Prelims',
@@ -637,7 +637,7 @@ BEGIN TRY
         (1, N'NOTICE', N'OTHER',
          N'Campus Lost and Found Quarterly Reclaim and Clearance Drive',
          N'Water bottles, blazers, spectacles, and textbooks collected over the term are displayed in the administrative atrium for claims.',
-         N'ALL', NULL, '2026-10-28', '2026-10-30', '2026-10-15T10:00:00', N'PUBLISHED', N'ADMIN'),
+         N'ALL', NULL, '2026-11-28', '2026-12-07', '2026-10-15T10:00:00', N'PUBLISHED', N'ADMIN'),
 
         (2, N'NOTICE', N'OTHER',
          N'Green Campus Tree Plantation & Urban Gardening Initiative',
@@ -647,7 +647,7 @@ BEGIN TRY
         (2, N'NOTICE', N'OTHER',
          N'Voluntary Blood Donation & Community Health Outreach Drive',
          N'In association with the Red Cross Society. Parents, alumni, and staff members are invited to donate and save lives.',
-         N'ALL', @DefaultRegUrl, '2026-11-21', '2026-11-21', '2026-11-01T09:00:00', N'PUBLISHED', N'ADMIN'),
+         N'ALL', @DefaultRegUrl, '2026-11-29', '2026-12-06', '2026-11-01T09:00:00', N'PUBLISHED', N'ADMIN'),
 
         (3, N'NOTICE', N'OTHER',
          N'Old Books, Toys and Winter Apparel Donation for Underprivileged Schools',
@@ -717,8 +717,9 @@ BEGIN TRY
         s.end_date,
         s.publish_at,
         CASE 
-            WHEN ISNULL(s.end_date, s.start_date) < CAST(GETUTCDATE() AS DATE) THEN N'ARCHIVED'
-            ELSE s.status 
+            WHEN s.start_date IS NOT NULL AND s.start_date > CAST(SYSUTCDATETIME() AS DATE) THEN N'DRAFT'
+            WHEN COALESCE(s.end_date, s.start_date) IS NOT NULL AND COALESCE(s.end_date, s.start_date) < CAST(SYSUTCDATETIME() AS DATE) THEN N'COMPLETED'
+            ELSE N'PUBLISHED'
         END AS status,
         1 AS is_active,
         s.publish_at AS created_at,

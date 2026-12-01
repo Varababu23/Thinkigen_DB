@@ -32,9 +32,9 @@ class AnnouncementSubCategory(str, Enum):
 
 
 class AnnouncementStatus(str, Enum):
-    DRAFT = "DRAFT"
-    PUBLISHED = "PUBLISHED"
-    ARCHIVED = "ARCHIVED"
+    DRAFT = "DRAFT"         # Planned for future dates (not yet sent)
+    PUBLISHED = "PUBLISHED" # Sent and active
+    COMPLETED = "COMPLETED" # Deadline completed
 
 
 class PriorityLevel(str, Enum):

@@ -98,7 +98,11 @@ BEGIN TRY
         N'ALL', NULL,
         ev.start_date, ev.end_date,
         CAST(GETUTCDATE() AS DATETIME2(0)),
-        CASE WHEN ISNULL(ev.end_date, ev.start_date) < CAST(GETUTCDATE() AS DATE) THEN N'ARCHIVED' ELSE N'PUBLISHED' END,
+        CASE
+            WHEN ev.start_date IS NOT NULL AND ev.start_date > CAST(SYSUTCDATETIME() AS DATE) THEN N'DRAFT'
+            WHEN COALESCE(ev.end_date, ev.start_date) < CAST(SYSUTCDATETIME() AS DATE) THEN N'COMPLETED'
+            ELSE N'PUBLISHED'
+        END,
         CASE WHEN ISNULL(ev.end_date, ev.start_date) < CAST(GETUTCDATE() AS DATE) THEN 0 ELSE 1 END,
         @admin_user_id, @admin_user_id
     FROM (VALUES

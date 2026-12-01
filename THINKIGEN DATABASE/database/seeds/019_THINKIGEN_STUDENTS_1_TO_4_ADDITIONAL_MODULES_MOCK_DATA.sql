@@ -157,7 +157,7 @@ BEGIN TRY
     (N'EVENT', N'SPORTS',
      N'Winter Indoor Badminton & Table Tennis Knockout Trophy',
      N'Singles, doubles, and mixed matches across all class levels inside the indoor sports complex.',
-     N'STUDENTS', @DefaultRegUrl, '2026-12-03', '2026-12-05', '2026-11-12T10:00:00', N'PUBLISHED'),
+     N'STUDENTS', @DefaultRegUrl, '2026-11-28', '2026-12-05', '2026-11-12T10:00:00', N'PUBLISHED'),
 
     (N'EVENT', N'SPORTS',
      N'Inter-House Kho-Kho & Kabaddi Traditional Games Fiesta',
@@ -198,7 +198,7 @@ BEGIN TRY
     (N'EVENT', N'CULTURAL',
      N'Young Authors Creative Anthologies & Poetry Book Launch Showcase',
      N'Exhibition of student-authored anthologies, illustrated novellas, and verse recitations.',
-     N'ALL', NULL, '2026-12-08', '2026-12-09', '2026-11-25T11:00:00', N'PUBLISHED');
+     N'ALL', NULL, '2026-11-30', '2026-12-09', '2026-11-25T11:00:00', N'PUBLISHED');
 
     INSERT INTO management_schema.announcement
         (school_id, branch_id, academic_year_id, announcement_type, sub_category,
@@ -208,7 +208,13 @@ BEGIN TRY
         @SchoolId, @BranchId, @AcademicYearId,
         sa.announcement_type, sa.sub_category,
         sa.title, sa.description, sa.target_audience, sa.registration_url,
-        sa.start_date, sa.end_date, sa.publish_at, sa.status, 1, @AdminUserId
+        sa.start_date, sa.end_date, sa.publish_at,
+        CASE
+            WHEN sa.start_date IS NOT NULL AND sa.start_date > CAST(SYSUTCDATETIME() AS DATE) THEN N'DRAFT'
+            WHEN COALESCE(sa.end_date, sa.start_date) IS NOT NULL AND COALESCE(sa.end_date, sa.start_date) < CAST(SYSUTCDATETIME() AS DATE) THEN N'COMPLETED'
+            ELSE N'PUBLISHED'
+        END,
+        1, @AdminUserId
     FROM #StagingAnnouncements sa
     WHERE NOT EXISTS (
         SELECT 1 FROM management_schema.announcement ex
