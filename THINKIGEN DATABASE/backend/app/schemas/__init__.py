@@ -85,6 +85,11 @@ from .exam import (
     ExamStageTransitionRequest,
     ExamResponse,
     ExamStageDetailsView,
+    ExamScheduleStatus,
+    ExamScheduleBase,
+    ExamScheduleCreate,
+    ExamScheduleUpdate,
+    ExamScheduleResponse,
 )
 from .library import (
     LibraryBookBase,
@@ -189,6 +194,11 @@ __all__ = [
     "ExamStageTransitionRequest",
     "ExamResponse",
     "ExamStageDetailsView",
+    "ExamScheduleStatus",
+    "ExamScheduleBase",
+    "ExamScheduleCreate",
+    "ExamScheduleUpdate",
+    "ExamScheduleResponse",
     "LibraryBookBase",
     "LibraryBookCreate",
     "LibraryBookUpdate",

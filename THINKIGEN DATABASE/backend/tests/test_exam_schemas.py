@@ -3,7 +3,8 @@ Unit tests for Examination Management Pydantic schemas.
 Verifies stage enum values, display labels, date constraints, and stage transition requests.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, time
+from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
@@ -16,6 +17,11 @@ from app.schemas.exam import (
     ExamStageTransitionRequest,
     ExamResponse,
     ExamStageDetailsView,
+    ExamScheduleStatus,
+    ExamScheduleBase,
+    ExamScheduleCreate,
+    ExamScheduleUpdate,
+    ExamScheduleResponse,
 )
 
 
@@ -128,3 +134,79 @@ def test_exam_stage_details_view_serialization():
     assert view.current_stage == ExamStage.PUBLISHED_RESULTS
     assert view.is_stage_synchronized is True
     assert view.scheduled_papers_count == 6
+
+
+def test_exam_schedule_create_defaults_and_evaluated_by():
+    schedule = ExamScheduleCreate(
+        exam_id=1,
+        school_id=1,
+        branch_id=1,
+        academic_year_id=1,
+        class_id=1,
+        section_id=1,
+        subject_id=2,
+        teacher_id=5,
+        exam_date=date(2026, 12, 14),
+        start_time=time(9, 30),
+        end_time=time(11, 30),
+        max_marks=Decimal("50.00"),
+        pass_marks=Decimal("20.00"),
+        evaluation_start_date=date(2026, 12, 15),
+        evaluation_end_date=date(2026, 12, 20),
+    )
+    assert schedule.evaluated_by is None
+    assert schedule.status == ExamScheduleStatus.SCHEDULED
+
+    update = ExamScheduleUpdate(evaluated_by=5, status=ExamScheduleStatus.COMPLETED)
+    assert update.evaluated_by == 5
+    assert update.status == ExamScheduleStatus.COMPLETED
+
+
+def test_exam_schedule_response_and_validation_errors():
+    resp = ExamScheduleResponse(
+        exam_schedule_id=10,
+        exam_id=1,
+        school_id=1,
+        branch_id=1,
+        academic_year_id=1,
+        class_id=1,
+        section_id=1,
+        subject_id=2,
+        teacher_id=5,
+        exam_date=date(2026, 10, 8),
+        start_time=time(9, 30),
+        end_time=time(11, 30),
+        max_marks=Decimal("50.00"),
+        pass_marks=Decimal("20.00"),
+        evaluation_start_date=date(2026, 10, 9),
+        evaluation_end_date=date(2026, 10, 15),
+        evaluated_by=5,
+        status=ExamScheduleStatus.COMPLETED,
+        is_active=True,
+        created_at=datetime(2026, 10, 1, 8, 0, 0),
+        created_by=1,
+        updated_at=datetime(2026, 10, 16, 10, 0, 0),
+        updated_by=1,
+    )
+    assert resp.evaluated_by == 5
+
+    with pytest.raises(ValidationError) as exc_info:
+        ExamScheduleCreate(
+            exam_id=1,
+            school_id=1,
+            branch_id=1,
+            academic_year_id=1,
+            class_id=1,
+            section_id=1,
+            subject_id=2,
+            teacher_id=5,
+            exam_date=date(2026, 12, 14),
+            start_time=time(9, 30),
+            end_time=time(11, 30),
+            max_marks=Decimal("50.00"),
+            evaluation_start_date=date(2026, 12, 13),
+        )
+    assert "evaluation_start_date must be on or after exam_date" in str(exc_info.value)
+
+    with pytest.raises(ValidationError):
+        ExamScheduleUpdate(evaluated_by=0)

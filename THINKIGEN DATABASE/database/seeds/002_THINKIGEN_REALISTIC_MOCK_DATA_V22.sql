@@ -38,6 +38,8 @@ BEGIN
         ALTER TABLE management_schema.exam_schedule ADD evaluation_start_date DATE NULL;
     IF COL_LENGTH(N'management_schema.exam_schedule', N'evaluation_end_date') IS NULL
         ALTER TABLE management_schema.exam_schedule ADD evaluation_end_date DATE NULL;
+    IF COL_LENGTH(N'management_schema.exam_schedule', N'evaluated_by') IS NULL
+        ALTER TABLE management_schema.exam_schedule ADD evaluated_by BIGINT NULL;
 END;
 GO
 
@@ -2767,7 +2769,7 @@ BEGIN TRY
     INSERT INTO management_schema.exam_schedule
       (exam_schedule_id,exam_id,school_id,branch_id,academic_year_id,class_id,section_id,
        subject_id,teacher_id,exam_date,start_time,end_time,max_marks,pass_marks,
-       evaluation_start_date,evaluation_end_date,status,is_active,created_by)
+       evaluation_start_date,evaluation_end_date,evaluated_by,status,is_active,created_by)
     SELECT
       ROW_NUMBER() OVER (ORDER BY e.exam_id, s.subject_id),
       e.exam_id,1,e.branch_id,1,e.class_id,e.section_id,
@@ -2780,6 +2782,7 @@ BEGIN TRY
       40.00,
       DATEADD(DAY, s.subject_id, '2026-08-10'),
       DATEADD(DAY, s.subject_id + 5, '2026-08-10'),
+      tsa.teacher_id,
       N'COMPLETED',
       0,
       1
@@ -2795,7 +2798,7 @@ BEGIN TRY
     INSERT INTO management_schema.exam_schedule
       (exam_schedule_id,exam_id,school_id,branch_id,academic_year_id,class_id,section_id,
        subject_id,teacher_id,exam_date,start_time,end_time,max_marks,pass_marks,
-       evaluation_start_date,evaluation_end_date,status,is_active,created_by)
+       evaluation_start_date,evaluation_end_date,evaluated_by,status,is_active,created_by)
     SELECT
       240 + ROW_NUMBER() OVER (ORDER BY e.exam_id, s.subject_id),
       e.exam_id,1,e.branch_id,1,e.class_id,e.section_id,
@@ -2829,6 +2832,7 @@ BEGIN TRY
           WHEN 5 THEN '2026-10-20'
           WHEN 6 THEN '2026-10-21'
       END,
+      tsa.teacher_id,
       N'COMPLETED',
       0,
       1
@@ -2844,7 +2848,7 @@ BEGIN TRY
     INSERT INTO management_schema.exam_schedule
       (exam_schedule_id,exam_id,school_id,branch_id,academic_year_id,class_id,section_id,
        subject_id,teacher_id,exam_date,start_time,end_time,max_marks,pass_marks,
-       evaluation_start_date,evaluation_end_date,status,is_active,created_by)
+       evaluation_start_date,evaluation_end_date,evaluated_by,status,is_active,created_by)
     SELECT
       480 + ROW_NUMBER() OVER (ORDER BY e.exam_id, s.subject_id),
       e.exam_id,1,e.branch_id,1,e.class_id,e.section_id,
@@ -2857,6 +2861,7 @@ BEGIN TRY
       20.00,
       DATEADD(DAY, s.subject_id, '2026-12-14'),
       DATEADD(DAY, s.subject_id + 5, '2026-12-14'),
+      NULL,
       N'SCHEDULED',
       1,
       1
@@ -2872,7 +2877,7 @@ BEGIN TRY
     INSERT INTO management_schema.exam_schedule
       (exam_schedule_id,exam_id,school_id,branch_id,academic_year_id,class_id,section_id,
        subject_id,teacher_id,exam_date,start_time,end_time,max_marks,pass_marks,
-       evaluation_start_date,evaluation_end_date,status,is_active,created_by)
+       evaluation_start_date,evaluation_end_date,evaluated_by,status,is_active,created_by)
     SELECT
       720 + ROW_NUMBER() OVER (ORDER BY e.exam_id, s.subject_id),
       e.exam_id,1,e.branch_id,1,e.class_id,e.section_id,
@@ -2885,6 +2890,7 @@ BEGIN TRY
       40.00,
       DATEADD(DAY, s.subject_id, '2027-01-18'),
       DATEADD(DAY, s.subject_id + 6, '2027-01-18'),
+      NULL,
       N'SCHEDULED',
       1,
       1

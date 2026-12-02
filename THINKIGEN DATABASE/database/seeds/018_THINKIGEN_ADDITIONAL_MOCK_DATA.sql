@@ -544,7 +544,7 @@ BEGIN TRY
     INSERT INTO management_schema.exam_schedule
         (exam_id, school_id, branch_id, academic_year_id, class_id, section_id,
          subject_id, teacher_id, exam_date, start_time, end_time, max_marks, pass_marks,
-         status, is_active, created_by)
+         evaluated_by, status, is_active, created_by)
     SELECT
         ex.exam_id,
         @SchoolId,
@@ -559,6 +559,7 @@ BEGIN TRY
         ed.end_time,
         ed.max_marks,
         ed.pass_marks,
+        CASE WHEN ed.schedule_status = N'COMPLETED' THEN COALESCE(tsa.teacher_id, 1) ELSE NULL END AS evaluated_by,
         ed.schedule_status,
         1 AS is_active,
         @AdminUserId AS created_by

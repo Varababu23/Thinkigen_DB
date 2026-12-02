@@ -1316,6 +1316,7 @@ BEGIN
         pass_marks         DECIMAL(6, 2)   NULL,
         evaluation_start_date DATE         NULL,
         evaluation_end_date   DATE         NULL,
+        evaluated_by          BIGINT       NULL,
         status             NVARCHAR(20)    NOT NULL,
         is_active          BIT             NOT NULL CONSTRAINT DF_exam_schedule_is_active DEFAULT (1),
         created_at         DATETIME2(0)    NOT NULL CONSTRAINT DF_exam_schedule_created_at DEFAULT (SYSUTCDATETIME()),
@@ -1343,6 +1344,7 @@ BEGIN
         CONSTRAINT FK_exam_schedule_section FOREIGN KEY (section_id) REFERENCES management_schema.section (section_id),
         CONSTRAINT FK_exam_schedule_subject FOREIGN KEY (subject_id) REFERENCES management_schema.subject (subject_id),
         CONSTRAINT FK_exam_schedule_teacher FOREIGN KEY (teacher_id) REFERENCES teachers_schema.teacher (teacher_id),
+        CONSTRAINT FK_exam_schedule_evaluated_by FOREIGN KEY (evaluated_by) REFERENCES teachers_schema.teacher (teacher_id),
         CONSTRAINT FK_exam_schedule_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id),
         CONSTRAINT FK_exam_schedule_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)
     );
@@ -1443,6 +1445,60 @@ BEGIN
     CREATE NONCLUSTERED INDEX IX_exam_schedule_teacher_evaluation
         ON management_schema.exam_schedule (teacher_id, evaluation_end_date, evaluation_start_date)
         WHERE is_active = 1;
+END;
+GO
+
+IF COL_LENGTH(N'management_schema.exam_schedule', N'evaluated_by') IS NULL
+BEGIN
+    ALTER TABLE management_schema.exam_schedule
+        ADD evaluated_by BIGINT NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_exam_schedule_evaluated_by'
+      AND parent_object_id = OBJECT_ID(N'management_schema.exam_schedule')
+)
+BEGIN
+    ALTER TABLE management_schema.exam_schedule
+        ADD CONSTRAINT FK_exam_schedule_evaluated_by
+        FOREIGN KEY (evaluated_by) REFERENCES teachers_schema.teacher (teacher_id);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_exam_schedule_evaluated_by'
+      AND object_id = OBJECT_ID(N'management_schema.exam_schedule')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_exam_schedule_evaluated_by
+        ON management_schema.exam_schedule (evaluated_by, evaluation_end_date)
+        WHERE evaluated_by IS NOT NULL AND is_active = 1;
+END;
+GO
+
+-- Populate evaluated_by for existing schedules in EVALUATION / PUBLISHED_RESULTS / COMPLETED state
+IF OBJECT_ID(N'management_schema.exam_schedule', N'U') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.exam_schedule', N'evaluated_by') IS NOT NULL
+BEGIN
+    UPDATE es
+    SET
+        es.evaluated_by = COALESCE(tsa.teacher_id, es.teacher_id),
+        es.updated_at   = SYSUTCDATETIME()
+    FROM management_schema.exam_schedule es
+    INNER JOIN management_schema.exam e
+        ON e.exam_id = es.exam_id
+    LEFT JOIN teachers_schema.teacher_subject_assignment tsa
+        ON tsa.section_id = es.section_id
+       AND tsa.subject_id = es.subject_id
+       AND tsa.is_active = 1
+    WHERE es.evaluated_by IS NULL
+      AND (
+          es.status = N'COMPLETED'
+          OR e.current_stage IN (N'EVALUATION', N'PUBLISHED_RESULTS')
+      );
 END;
 GO
 

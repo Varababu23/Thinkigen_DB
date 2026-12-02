@@ -468,6 +468,36 @@ IF EXISTS (
     INSERT INTO #schema_test_failures (test_name, detail)
     VALUES (N'announcement_status_valid', N'management_schema.announcement contains rows with invalid status');
 
+IF COL_LENGTH(N'management_schema.exam_schedule', N'evaluated_by') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'exam_schedule_evaluated_by_exists', N'evaluated_by column missing from management_schema.exam_schedule');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_exam_schedule_evaluated_by'
+      AND parent_object_id = OBJECT_ID(N'management_schema.exam_schedule')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'exam_schedule_evaluated_by_fk', N'FK_exam_schedule_evaluated_by foreign key missing');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_exam_schedule_evaluated_by'
+      AND object_id = OBJECT_ID(N'management_schema.exam_schedule')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'exam_schedule_evaluated_by_index', N'IX_exam_schedule_evaluated_by index missing');
+
+IF EXISTS (
+    SELECT 1
+    FROM management_schema.exam_schedule es
+    LEFT JOIN teachers_schema.teacher t ON t.teacher_id = es.evaluated_by
+    WHERE es.evaluated_by IS NOT NULL
+      AND t.teacher_id IS NULL
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'exam_schedule_evaluated_by_valid', N'management_schema.exam_schedule contains invalid evaluated_by teacher_id');
+
 IF EXISTS (SELECT 1 FROM #schema_test_failures)
 BEGIN
     SELECT test_name, detail FROM #schema_test_failures;

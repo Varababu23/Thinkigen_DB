@@ -27,6 +27,7 @@ Plus: `exam_id`, `subject_id`, `teacher_id`, schedule times, marks config.
 | pass_marks | DECIMAL(6,2) | YES | <= max_marks |
 | evaluation_start_date | DATE | YES | Start date of paper evaluation by teachers (>= exam_date) |
 | evaluation_end_date | DATE | YES | Deadline for evaluation of papers (>= evaluation_start_date) |
+| evaluated_by | BIGINT | YES | FK → teachers_schema.teacher(teacher_id); assigned in evaluation stage (same-subject rule enforced by backend API) |
 | status | NVARCHAR(20) | NO | SCHEDULED / COMPLETED / CANCELLED |
 
 ## Unique & Constraints
@@ -38,3 +39,4 @@ Plus: `exam_id`, `subject_id`, `teacher_id`, schedule times, marks config.
 ## Indexes
 
 - `IX_exam_schedule_teacher_evaluation` — `(teacher_id, evaluation_end_date, evaluation_start_date) WHERE is_active = 1`
+- `IX_exam_schedule_evaluated_by` — `(evaluated_by, evaluation_end_date) WHERE evaluated_by IS NOT NULL AND is_active = 1`
