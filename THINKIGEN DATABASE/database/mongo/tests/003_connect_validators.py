@@ -148,6 +148,9 @@ def test_post() -> None:
             "object_key",
         ],
     )
+    validator_src = src.split("// 1. Create collection", 1)[0]
+    if "external_url" in validator_src:
+        raise SystemExit("post validator schema must not reference removed external_url field")
 
 
 def test_comment() -> None:

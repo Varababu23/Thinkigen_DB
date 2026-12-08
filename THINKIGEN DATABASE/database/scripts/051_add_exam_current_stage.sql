@@ -19,9 +19,7 @@
       - COMPLETED exams -> 'PUBLISHED_RESULTS'
       - PUBLISHED upcoming exams -> 'SCHEDULE_AND_ANNOUNCE'
       - DRAFT exams -> 'CREATE_AND_CONFIGURE'
-   5. Create companion view management_schema.vw_exam_stage_details comparing
-      stored stage against transactional schedule/results data.
-   6. Provide verification assertions and ready-to-run queries reporting on
+   5. Provide verification assertions and ready-to-run queries reporting on
       examination management stages across all campuses.
 
    IDEMPOTENCY:
@@ -217,89 +215,9 @@ END;
 GO
 
 -- ============================================================================
--- BATCH 7: CREATE OR REPLACE DIAGNOSTIC VIEW
+-- BATCH 7: VERIFICATION ASSERTIONS
 -- ============================================================================
-PRINT N'-- Batch 7: Creating diagnostic view management_schema.vw_exam_stage_details...';
-
-IF OBJECT_ID(N'management_schema.vw_exam_stage_details', N'V') IS NOT NULL
-BEGIN
-    DROP VIEW management_schema.vw_exam_stage_details;
-END;
-GO
-
-CREATE VIEW management_schema.vw_exam_stage_details
-AS
-SELECT
-    e.exam_id,
-    e.school_id,
-    e.branch_id,
-    e.academic_year_id,
-    e.class_id,
-    sc.class_name,
-    e.section_id,
-    sec.section_name,
-    e.exam_name,
-    e.exam_category,
-    e.start_date,
-    e.end_date,
-    e.status,
-    e.current_stage,
-    e.stage_updated_at,
-    ISNULL(sched.scheduled_papers_count, 0) AS scheduled_papers_count,
-    ISNULL(res.results_recorded_count, 0)   AS results_recorded_count,
-    ISNULL(res.results_published_count, 0)  AS results_published_count,
-    CASE
-        WHEN ISNULL(res.results_published_count, 0) > 0 AND e.status = N'COMPLETED'
-            THEN N'PUBLISHED_RESULTS'
-        WHEN ISNULL(res.results_recorded_count, 0) > 0 OR CAST(SYSUTCDATETIME() AS DATE) >= e.start_date
-            THEN N'EVALUATION'
-        WHEN ISNULL(sched.scheduled_papers_count, 0) > 0
-            THEN N'SCHEDULE_AND_ANNOUNCE'
-        ELSE N'CREATE_AND_CONFIGURE'
-    END AS computed_stage,
-    CASE
-        WHEN e.current_stage = CASE
-            WHEN ISNULL(res.results_published_count, 0) > 0 AND e.status = N'COMPLETED'
-                THEN N'PUBLISHED_RESULTS'
-            WHEN ISNULL(res.results_recorded_count, 0) > 0 OR CAST(SYSUTCDATETIME() AS DATE) >= e.start_date
-                THEN N'EVALUATION'
-            WHEN ISNULL(sched.scheduled_papers_count, 0) > 0
-                THEN N'SCHEDULE_AND_ANNOUNCE'
-            ELSE N'CREATE_AND_CONFIGURE'
-        END THEN CAST(1 AS BIT)
-        ELSE CAST(0 AS BIT)
-    END AS is_stage_synchronized,
-    e.is_active
-FROM management_schema.exam e
-INNER JOIN management_schema.school_class sc
-    ON sc.class_id = e.class_id
-INNER JOIN management_schema.section sec
-    ON sec.section_id = e.section_id
-LEFT JOIN (
-    SELECT exam_id, COUNT(1) AS scheduled_papers_count
-    FROM management_schema.exam_schedule
-    WHERE is_active = 1
-    GROUP BY exam_id
-) sched
-    ON sched.exam_id = e.exam_id
-LEFT JOIN (
-    SELECT
-        es.exam_id,
-        COUNT(er.exam_result_id) AS results_recorded_count,
-        SUM(CASE WHEN er.published_at IS NOT NULL THEN 1 ELSE 0 END) AS results_published_count
-    FROM management_schema.exam_schedule es
-    INNER JOIN student_schema.exam_result er
-        ON er.exam_schedule_id = es.exam_schedule_id
-    WHERE es.is_active = 1 AND er.is_active = 1
-    GROUP BY es.exam_id
-) res
-    ON res.exam_id = e.exam_id;
-GO
-
--- ============================================================================
--- BATCH 8: VERIFICATION ASSERTIONS
--- ============================================================================
-PRINT N'-- Batch 8: Executing verification assertions...';
+PRINT N'-- Batch 7: Executing verification assertions...';
 
 DECLARE @Errors TABLE (ErrorMessage NVARCHAR(4000));
 
@@ -338,9 +256,6 @@ IF NOT EXISTS (
 )
     INSERT INTO @Errors VALUES (N'Index IX_exam_academic_stage is missing.');
 
-IF OBJECT_ID(N'management_schema.vw_exam_stage_details', N'V') IS NULL
-    INSERT INTO @Errors VALUES (N'View management_schema.vw_exam_stage_details is missing.');
-
 IF EXISTS (
     SELECT 1 FROM management_schema.exam
     WHERE current_stage NOT IN (
@@ -362,7 +277,7 @@ PRINT N'All verification assertions PASSED.';
 GO
 
 -- ============================================================================
--- BATCH 9: STAGE BREAKDOWN & STEPPER SUMMARY REPORT
+-- BATCH 8: STAGE BREAKDOWN & STEPPER SUMMARY REPORT
 -- ============================================================================
 PRINT N'================================================================================';
 PRINT N'REPORT: Examination Stage Breakdown & Lifecycle Stepper Status';
@@ -388,31 +303,6 @@ ORDER BY
         WHEN N'EVALUATION'           THEN 3
         WHEN N'PUBLISHED_RESULTS'    THEN 4
     END;
-GO
-
-PRINT N'================================================================================';
-PRINT N'SAMPLE QUERY: Active Examination Stepper Cards (e.g. Class 1, Section A)';
-PRINT N'================================================================================';
-
-SELECT
-    v.exam_id,
-    v.class_name,
-    v.section_name,
-    v.exam_name,
-    v.exam_category,
-    v.start_date,
-    v.end_date,
-    v.status,
-    v.current_stage,
-    v.stage_updated_at,
-    v.scheduled_papers_count,
-    v.results_recorded_count,
-    v.results_published_count,
-    v.computed_stage,
-    v.is_stage_synchronized
-FROM management_schema.vw_exam_stage_details v
-WHERE v.class_id = 1 AND v.section_id = 1
-ORDER BY v.start_date DESC;
 GO
 
 PRINT N'================================================================================';

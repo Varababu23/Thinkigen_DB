@@ -58,30 +58,90 @@ BEGIN TRY
     END;
 
     -- =========================================================================
-    -- 2. Ensure Class 10 Master Records Exist for Branches
+    -- 2. Ensure Class 10 Master Records Exist per Branch (school_id + branch_id)
     -- =========================================================================
-    IF NOT EXISTS (SELECT 1 FROM management_schema.school_class WHERE class_name = N'Class 10 - Central')
+    IF NOT EXISTS (SELECT 1 FROM management_schema.school_class WHERE school_id = 1 AND branch_id = 1 AND class_name = N'Class 10')
+       AND EXISTS (SELECT 1 FROM management_schema.branch WHERE school_id = 1 AND branch_id = 1)
     BEGIN
         SET IDENTITY_INSERT management_schema.school_class ON;
-        INSERT INTO management_schema.school_class
-            (class_id, school_id, class_name, display_order, is_active, created_by)
-        VALUES
-            (101, 1, N'Class 10 - Central', 10, 1, @AdminUserId),
-            (102, 1, N'Class 10 - North',   10, 1, @AdminUserId),
-            (103, 2, N'Class 10 - City',    10, 1, @AdminUserId),
-            (104, 2, N'Class 10 - Lake',    10, 1, @AdminUserId);
+        INSERT INTO management_schema.school_class (class_id, school_id, branch_id, class_name, display_order, is_active, created_by)
+        VALUES (101, 1, 1, N'Class 10', 10, 1, @AdminUserId);
         SET IDENTITY_INSERT management_schema.school_class OFF;
 
         SET IDENTITY_INSERT management_schema.section ON;
         INSERT INTO management_schema.section (section_id, class_id, section_name, is_active, created_by)
-        VALUES
-            (101, 101, N'A', 1, @AdminUserId),
-            (102, 102, N'A', 1, @AdminUserId),
-            (103, 103, N'A', 1, @AdminUserId),
-            (104, 104, N'A', 1, @AdminUserId);
+        VALUES (101, 101, N'A', 1, @AdminUserId);
         SET IDENTITY_INSERT management_schema.section OFF;
-        PRINT N'Seeded Class 10 masters and sections.';
     END;
+
+    IF NOT EXISTS (SELECT 1 FROM management_schema.school_class WHERE school_id = 1 AND branch_id = 2 AND class_name = N'Class 10')
+       AND EXISTS (SELECT 1 FROM management_schema.branch WHERE school_id = 1 AND branch_id = 2)
+    BEGIN
+        SET IDENTITY_INSERT management_schema.school_class ON;
+        INSERT INTO management_schema.school_class (class_id, school_id, branch_id, class_name, display_order, is_active, created_by)
+        VALUES (102, 1, 2, N'Class 10', 10, 1, @AdminUserId);
+        SET IDENTITY_INSERT management_schema.school_class OFF;
+
+        SET IDENTITY_INSERT management_schema.section ON;
+        INSERT INTO management_schema.section (section_id, class_id, section_name, is_active, created_by)
+        VALUES (102, 102, N'A', 1, @AdminUserId);
+        SET IDENTITY_INSERT management_schema.section OFF;
+    END;
+
+    IF NOT EXISTS (SELECT 1 FROM management_schema.school_class WHERE school_id = 2 AND branch_id = 3 AND class_name = N'Class 10')
+       AND EXISTS (SELECT 1 FROM management_schema.branch WHERE school_id = 2 AND branch_id = 3)
+    BEGIN
+        SET IDENTITY_INSERT management_schema.school_class ON;
+        INSERT INTO management_schema.school_class (class_id, school_id, branch_id, class_name, display_order, is_active, created_by)
+        VALUES (103, 2, 3, N'Class 10', 10, 1, @AdminUserId);
+        SET IDENTITY_INSERT management_schema.school_class OFF;
+
+        SET IDENTITY_INSERT management_schema.section ON;
+        INSERT INTO management_schema.section (section_id, class_id, section_name, is_active, created_by)
+        VALUES (103, 103, N'A', 1, @AdminUserId);
+        SET IDENTITY_INSERT management_schema.section OFF;
+    END;
+
+    IF NOT EXISTS (SELECT 1 FROM management_schema.school_class WHERE school_id = 2 AND branch_id = 4 AND class_name = N'Class 10')
+       AND EXISTS (SELECT 1 FROM management_schema.branch WHERE school_id = 2 AND branch_id = 4)
+    BEGIN
+        SET IDENTITY_INSERT management_schema.school_class ON;
+        INSERT INTO management_schema.school_class (class_id, school_id, branch_id, class_name, display_order, is_active, created_by)
+        VALUES (104, 2, 4, N'Class 10', 10, 1, @AdminUserId);
+        SET IDENTITY_INSERT management_schema.school_class OFF;
+
+        SET IDENTITY_INSERT management_schema.section ON;
+        INSERT INTO management_schema.section (section_id, class_id, section_name, is_active, created_by)
+        VALUES (104, 104, N'A', 1, @AdminUserId);
+        SET IDENTITY_INSERT management_schema.section OFF;
+    END;
+
+    DECLARE @Class10_B1 BIGINT = (SELECT TOP 1 class_id FROM management_schema.school_class WHERE school_id = 1 AND branch_id = 1 AND class_name = N'Class 10' ORDER BY class_id);
+    DECLARE @Sec10_B1   BIGINT = (SELECT TOP 1 section_id FROM management_schema.section WHERE class_id = @Class10_B1 ORDER BY section_id);
+    DECLARE @Class10_B2 BIGINT = (SELECT TOP 1 class_id FROM management_schema.school_class WHERE school_id = 1 AND branch_id = 2 AND class_name = N'Class 10' ORDER BY class_id);
+    DECLARE @Sec10_B2   BIGINT = (SELECT TOP 1 section_id FROM management_schema.section WHERE class_id = @Class10_B2 ORDER BY section_id);
+    DECLARE @Class10_B3 BIGINT = (SELECT TOP 1 class_id FROM management_schema.school_class WHERE school_id = 2 AND branch_id = 3 AND class_name = N'Class 10' ORDER BY class_id);
+    DECLARE @Sec10_B3   BIGINT = (SELECT TOP 1 section_id FROM management_schema.section WHERE class_id = @Class10_B3 ORDER BY section_id);
+    DECLARE @Class10_B4 BIGINT = (SELECT TOP 1 class_id FROM management_schema.school_class WHERE school_id = 2 AND branch_id = 4 AND class_name = N'Class 10' ORDER BY class_id);
+    DECLARE @Sec10_B4   BIGINT = (SELECT TOP 1 section_id FROM management_schema.section WHERE class_id = @Class10_B4 ORDER BY section_id);
+
+    -- Ensure Student Affairs departments exist for referenced branches
+    IF OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+    BEGIN
+        INSERT INTO management_schema.department (school_id, branch_id, role_department_code, role_department_name, role, is_active, created_by)
+        SELECT b.school_id, b.branch_id, CONCAT(N'B', b.branch_id, N'-STU'), N'Student Affairs', N'STUDENT', 1, @AdminUserId
+        FROM management_schema.branch b
+        WHERE b.branch_id IN (1, 2, 3, 4)
+          AND NOT EXISTS (
+              SELECT 1 FROM management_schema.department d
+              WHERE d.school_id = b.school_id AND d.branch_id = b.branch_id AND d.role_department_name = N'Student Affairs'
+          );
+    END;
+
+    DECLARE @DeptStu_B1 BIGINT = (SELECT TOP 1 role_department_id FROM management_schema.department WHERE school_id = 1 AND branch_id = 1 AND role_department_name = N'Student Affairs');
+    DECLARE @DeptStu_B2 BIGINT = (SELECT TOP 1 role_department_id FROM management_schema.department WHERE school_id = 1 AND branch_id = 2 AND role_department_name = N'Student Affairs');
+    DECLARE @DeptStu_B3 BIGINT = (SELECT TOP 1 role_department_id FROM management_schema.department WHERE school_id = 2 AND branch_id = 3 AND role_department_name = N'Student Affairs');
+    DECLARE @DeptStu_B4 BIGINT = (SELECT TOP 1 role_department_id FROM management_schema.department WHERE school_id = 2 AND branch_id = 4 AND role_department_name = N'Student Affairs');
 
     -- =========================================================================
     -- 2.5 Ensure User Accounts Exist in security_schema.users for the Students
@@ -114,29 +174,44 @@ BEGIN TRY
         SET IDENTITY_INSERT student_schema.student ON;
         INSERT INTO student_schema.student
         (
-            student_id, user_id, school_id, branch_id, academic_year_id, class_id, section_id,
+            student_id, user_id, school_id, branch_id, role_department_id, academic_year_id, class_id, section_id,
             admission_number, roll_number, first_name, last_name, date_of_birth, gender, blood_group,
             nationality, mother_tongue, religion, student_category, admission_date, student_status,
             status_effective_date, mobile_number, email_address, city, state, country, is_active,
             residency_type, created_by
         )
-        VALUES
-            -- 1. Priya Sharma (Class 10 Passed Out 2021, Central Branch)
-            (501, 501, 1, 1, 101, 101, 101, N'ALUMNI-2021-001', N'R-10', N'Priya', N'Sharma', '2005-04-12', N'FEMALE', N'O+', N'Indian', N'Hindi', N'Not Specified', N'GENERAL', '2016-06-10', N'GRADUATED', '2021-03-31', N'9876543201', N'priya.sharma@alumni.thinkigen.edu', N'Hyderabad', N'Telangana', N'India', 1, N'DAY_SCHOLAR', @AdminUserId),
-            -- 2. Aditya Varma (Class 10 Passed Out 2022, Central Branch)
-            (502, 502, 1, 1, 102, 101, 101, N'ALUMNI-2022-001', N'R-04', N'Aditya', N'Varma', '2006-08-20', N'MALE', N'A+', N'Indian', N'Telugu', N'Not Specified', N'GENERAL', '2017-06-12', N'GRADUATED', '2022-03-31', N'9876543202', N'aditya.varma@alumni.thinkigen.edu', N'Hyderabad', N'Telangana', N'India', 1, N'DAY_SCHOLAR', @AdminUserId),
-            -- 3. Sneha Patel (Class 10 Passed Out 2022, North Branch)
-            (503, 503, 1, 2, 102, 102, 102, N'ALUMNI-2022-002', N'R-18', N'Sneha', N'Patel', '2006-03-15', N'FEMALE', N'B+', N'Indian', N'Gujarati', N'Not Specified', N'OBC', '2017-06-12', N'GRADUATED', '2022-03-31', N'9876543203', N'sneha.patel@alumni.thinkigen.edu', N'Hyderabad', N'Telangana', N'India', 1, N'HOSTELLER', @AdminUserId),
-            -- 4. Karthik Reddy (Class 10 Passed Out 2023, City Branch)
-            (504, 504, 2, 3, 106, 103, 103, N'ALUMNI-2023-001', N'R-07', N'Karthik', N'Reddy', '2007-11-28', N'MALE', N'O+', N'Indian', N'Telugu', N'Not Specified', N'GENERAL', '2018-06-15', N'GRADUATED', '2023-03-31', N'9876543204', N'karthik.reddy@alumni.thinkigen.edu', N'Visakhapatnam', N'Andhra Pradesh', N'India', 1, N'DAY_SCHOLAR', @AdminUserId),
-            -- 5. Ananya Gupta (Class 10 Passed Out 2023, Lake Branch)
-            (505, 505, 2, 4, 106, 104, 104, N'ALUMNI-2023-002', N'R-12', N'Ananya', N'Gupta', '2007-07-09', N'FEMALE', N'AB+', N'Indian', N'Hindi', N'Not Specified', N'GENERAL', '2018-06-15', N'GRADUATED', '2023-03-31', N'9876543205', N'ananya.gupta@alumni.thinkigen.edu', N'Vijayawada', N'Andhra Pradesh', N'India', 1, N'DAY_SCHOLAR', @AdminUserId),
-            -- 6. Rohan Das (Class 10 Passed Out 2024, Central Branch)
-            (506, 506, 1, 1, 103, 101, 101, N'ALUMNI-2024-001', N'R-22', N'Rohan', N'Das', '2008-01-18', N'MALE', N'B+', N'Indian', N'Bengali', N'Not Specified', N'GENERAL', '2019-06-10', N'GRADUATED', '2024-03-31', N'9876543206', N'rohan.das@alumni.thinkigen.edu', N'Hyderabad', N'Telangana', N'India', 1, N'DAY_SCHOLAR', @AdminUserId),
-            -- 7. Megha Sen (Class 10 Passed Out 2024, North Branch)
-            (507, 507, 1, 2, 103, 102, 102, N'ALUMNI-2024-002', N'R-15', N'Megha', N'Sen', '2008-05-24', N'FEMALE', N'A+', N'Indian', N'Bengali', N'Not Specified', N'GENERAL', '2019-06-10', N'GRADUATED', '2024-03-31', N'9876543207', N'megha.sen@alumni.thinkigen.edu', N'Hyderabad', N'Telangana', N'India', 1, N'DAY_SCHOLAR', @AdminUserId),
-            -- 8. Vikram Malhotra (Class 10 Passed Out 2025, City Branch)
-            (508, 508, 2, 3, 107, 103, 103, N'ALUMNI-2025-001', N'R-02', N'Vikram', N'Malhotra', '2009-02-14', N'MALE', N'O-', N'Indian', N'Punjabi', N'Not Specified', N'GENERAL', '2020-06-12', N'GRADUATED', '2025-03-31', N'9876543208', N'vikram.malhotra@alumni.thinkigen.edu', N'Visakhapatnam', N'Andhra Pradesh', N'India', 1, N'HOSTELLER', @AdminUserId);
+        SELECT
+            v.student_id, v.user_id, v.school_id, v.branch_id, v.role_department_id, v.academic_year_id, v.class_id, v.section_id,
+            v.admission_number, v.roll_number, v.first_name, v.last_name, v.date_of_birth, v.gender, v.blood_group,
+            v.nationality, v.mother_tongue, v.religion, v.student_category, v.admission_date, v.student_status,
+            v.status_effective_date, v.mobile_number, v.email_address, v.city, v.state, v.country, v.is_active,
+            v.residency_type, @AdminUserId
+        FROM (
+            VALUES
+                -- 1. Priya Sharma (Class 10 Passed Out 2021, Central Branch)
+                (501, 501, 1, 1, @DeptStu_B1, 101, @Class10_B1, @Sec10_B1, N'ALUMNI-2021-001', N'R-10', N'Priya', N'Sharma', CAST('2005-04-12' AS DATE), N'FEMALE', N'O+', N'Indian', N'Hindi', N'Not Specified', N'GENERAL', CAST('2016-06-10' AS DATE), N'GRADUATED', CAST('2021-03-31' AS DATE), N'9876543201', N'priya.sharma@alumni.thinkigen.edu', N'Hyderabad', N'Telangana', N'India', 1, N'DAY_SCHOLAR'),
+                -- 2. Aditya Varma (Class 10 Passed Out 2022, Central Branch)
+                (502, 502, 1, 1, @DeptStu_B1, 102, @Class10_B1, @Sec10_B1, N'ALUMNI-2022-001', N'R-04', N'Aditya', N'Varma', CAST('2006-08-20' AS DATE), N'MALE', N'A+', N'Indian', N'Telugu', N'Not Specified', N'GENERAL', CAST('2017-06-12' AS DATE), N'GRADUATED', CAST('2022-03-31' AS DATE), N'9876543202', N'aditya.varma@alumni.thinkigen.edu', N'Hyderabad', N'Telangana', N'India', 1, N'DAY_SCHOLAR'),
+                -- 3. Sneha Patel (Class 10 Passed Out 2022, North Branch)
+                (503, 503, 1, 2, @DeptStu_B2, 102, @Class10_B2, @Sec10_B2, N'ALUMNI-2022-002', N'R-18', N'Sneha', N'Patel', CAST('2006-03-15' AS DATE), N'FEMALE', N'B+', N'Indian', N'Gujarati', N'Not Specified', N'OBC', CAST('2017-06-12' AS DATE), N'GRADUATED', CAST('2022-03-31' AS DATE), N'9876543203', N'sneha.patel@alumni.thinkigen.edu', N'Hyderabad', N'Telangana', N'India', 1, N'HOSTELLER'),
+                -- 4. Karthik Reddy (Class 10 Passed Out 2023, City Branch)
+                (504, 504, 2, 3, @DeptStu_B3, 106, @Class10_B3, @Sec10_B3, N'ALUMNI-2023-001', N'R-07', N'Karthik', N'Reddy', CAST('2007-11-28' AS DATE), N'MALE', N'O+', N'Indian', N'Telugu', N'Not Specified', N'GENERAL', CAST('2018-06-15' AS DATE), N'GRADUATED', CAST('2023-03-31' AS DATE), N'9876543204', N'karthik.reddy@alumni.thinkigen.edu', N'Visakhapatnam', N'Andhra Pradesh', N'India', 1, N'DAY_SCHOLAR'),
+                -- 5. Ananya Gupta (Class 10 Passed Out 2023, Lake Branch)
+                (505, 505, 2, 4, @DeptStu_B4, 106, @Class10_B4, @Sec10_B4, N'ALUMNI-2023-002', N'R-12', N'Ananya', N'Gupta', CAST('2007-07-09' AS DATE), N'FEMALE', N'AB+', N'Indian', N'Hindi', N'Not Specified', N'GENERAL', CAST('2018-06-15' AS DATE), N'GRADUATED', CAST('2023-03-31' AS DATE), N'9876543205', N'ananya.gupta@alumni.thinkigen.edu', N'Vijayawada', N'Andhra Pradesh', N'India', 1, N'DAY_SCHOLAR'),
+                -- 6. Rohan Das (Class 10 Passed Out 2024, Central Branch)
+                (506, 506, 1, 1, @DeptStu_B1, 103, @Class10_B1, @Sec10_B1, N'ALUMNI-2024-001', N'R-22', N'Rohan', N'Das', CAST('2008-01-18' AS DATE), N'MALE', N'B+', N'Indian', N'Bengali', N'Not Specified', N'GENERAL', CAST('2019-06-10' AS DATE), N'GRADUATED', CAST('2024-03-31' AS DATE), N'9876543206', N'rohan.das@alumni.thinkigen.edu', N'Hyderabad', N'Telangana', N'India', 1, N'DAY_SCHOLAR'),
+                -- 7. Megha Sen (Class 10 Passed Out 2024, North Branch)
+                (507, 507, 1, 2, @DeptStu_B2, 103, @Class10_B2, @Sec10_B2, N'ALUMNI-2024-002', N'R-15', N'Megha', N'Sen', CAST('2008-05-24' AS DATE), N'FEMALE', N'A+', N'Indian', N'Bengali', N'Not Specified', N'GENERAL', CAST('2019-06-10' AS DATE), N'GRADUATED', CAST('2024-03-31' AS DATE), N'9876543207', N'megha.sen@alumni.thinkigen.edu', N'Hyderabad', N'Telangana', N'India', 1, N'DAY_SCHOLAR'),
+                -- 8. Vikram Malhotra (Class 10 Passed Out 2025, City Branch)
+                (508, 508, 2, 3, @DeptStu_B3, 107, @Class10_B3, @Sec10_B3, N'ALUMNI-2025-001', N'R-02', N'Vikram', N'Malhotra', CAST('2009-02-14' AS DATE), N'MALE', N'O-', N'Indian', N'Punjabi', N'Not Specified', N'GENERAL', CAST('2020-06-12' AS DATE), N'GRADUATED', CAST('2025-03-31' AS DATE), N'9876543208', N'vikram.malhotra@alumni.thinkigen.edu', N'Visakhapatnam', N'Andhra Pradesh', N'India', 1, N'HOSTELLER')
+        ) AS v(
+            student_id, user_id, school_id, branch_id, role_department_id, academic_year_id, class_id, section_id,
+            admission_number, roll_number, first_name, last_name, date_of_birth, gender, blood_group,
+            nationality, mother_tongue, religion, student_category, admission_date, student_status,
+            status_effective_date, mobile_number, email_address, city, state, country, is_active,
+            residency_type
+        )
+        WHERE v.class_id IS NOT NULL AND v.section_id IS NOT NULL AND v.role_department_id IS NOT NULL;
         SET IDENTITY_INSERT student_schema.student OFF;
         PRINT N'Seeded 8 graduated Class 10 students into student_schema.student.';
     END;

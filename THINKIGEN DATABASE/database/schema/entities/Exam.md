@@ -38,10 +38,6 @@ No `term` column (fees only).
 - `CONSTRAINT DF_exam_stage_updated_at`: Defaults to `SYSUTCDATETIME()`.
 - `INDEX IX_exam_academic_stage`: Filtered index on `(school_id, branch_id, academic_year_id, current_stage) WHERE is_active = 1`.
 
-## Diagnostic View
-
-- `management_schema.vw_exam_stage_details`: Joins `exam`, `exam_schedule`, and `exam_result` to compare stored `current_stage` against live operational data (`scheduled_papers_count`, `results_recorded_count`, `results_published_count`, `is_stage_synchronized`).
-
 ## Child tables
 
 - `management_schema.exam_schedule` — subject papers

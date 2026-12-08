@@ -21,8 +21,8 @@ BEGIN TRY
     /* -------------------------------------------------------------------------- */
     /* 0. DEFINE BASELINE DATE ANCHORS                                            */
     /* -------------------------------------------------------------------------- */
-    -- Anchored to CAST(GETDATE() AS DATE), which defaults to the system clock (2026-09-23)
-    DECLARE @Today DATE = CAST(GETDATE() AS DATE);
+    -- Anchored to IST calendar date via SYSUTCDATETIME() + 330m
+    DECLARE @Today DATE = CAST(DATEADD(MINUTE, 330, SYSUTCDATETIME()) AS DATE);
     DECLARE @Yesterday DATE = DATEADD(DAY, -1, @Today);
     DECLARE @TwoWeeksAhead DATE = DATEADD(DAY, 14, @Today);
 

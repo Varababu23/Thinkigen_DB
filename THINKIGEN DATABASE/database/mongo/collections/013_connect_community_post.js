@@ -9,7 +9,7 @@
     - like_count is a denormalized non-negative counter.
     - Mutable author information (author_name, author_role) is excluded.
     - media is replaced by a single unified attachments array.
-    - Attachments strictly enforce object-storage references or external URLs via oneOf.
+    - Attachments strictly enforce object-storage references via object_key.
     - No large binary payloads, share_count, or nested comment/like arrays.
 */
 
@@ -61,10 +61,10 @@ var postValidator = {
             },
             attachments: {
                 bsonType: ["array", "null"],
-                description: "Unified post attachments list; each must reference object storage or external URL",
+                description: "Unified post attachments list; each must reference object storage via object_key",
                 items: {
                     bsonType: "object",
-                    required: ["attachment_id", "attachment_type", "file_name"],
+                    required: ["attachment_id", "attachment_type", "file_name", "object_key"],
                     additionalProperties: false,
                     properties: {
                         attachment_id: {
@@ -90,37 +90,17 @@ var postValidator = {
                             description: "Human-readable file size (e.g. '2.4 MB')"
                         },
                         object_key: {
-                            bsonType: ["string", "null"],
+                            bsonType: "string",
+                            minLength: 1,
                             maxLength: 2048,
                             description: "S3/MinIO/GCS object storage bucket path"
-                        },
-                        external_url: {
-                            bsonType: ["string", "null"],
-                            maxLength: 2048,
-                            description: "Direct HTTPS URI for externally hosted media"
                         },
                         alt: {
                             bsonType: ["string", "null"],
                             maxLength: 300,
                             description: "Accessibility / screen-reader text description"
                         }
-                    },
-                    oneOf: [
-                        {
-                            properties: {
-                                object_key: { bsonType: "string", minLength: 1, maxLength: 2048 },
-                                external_url: { bsonType: "null" }
-                            },
-                            required: ["object_key"]
-                        },
-                        {
-                            properties: {
-                                object_key: { bsonType: "null" },
-                                external_url: { bsonType: "string", minLength: 1, maxLength: 2048 }
-                            },
-                            required: ["external_url"]
-                        }
-                    ]
+                    }
                 }
             },
             like_count: {
@@ -153,6 +133,16 @@ if (!db.getCollectionNames().includes("connect_community_post")) {
     });
     print("Created collection: connect_community_post with strict schema validation.");
 } else {
+    db.runCommand({
+        collMod: "connect_community_post",
+        validator: postValidator,
+        validationLevel: "moderate",
+        validationAction: "error"
+    });
+    db.connect_community_post.updateMany(
+        { "attachments.0": { $exists: true } },
+        { $unset: { "attachments.$[].external_url": "" } }
+    );
     db.runCommand({
         collMod: "connect_community_post",
         validator: postValidator,

@@ -18,6 +18,7 @@ BEGIN
         branch_id          BIGINT          NOT NULL,
         subject_id         BIGINT          NULL,
         subject_department_id BIGINT       NULL,
+        role_department_id BIGINT          NOT NULL,
         designation        VARCHAR(100)    NOT NULL,
         employee_code      NVARCHAR(50)    NOT NULL,
         first_name         NVARCHAR(100)   NOT NULL,
@@ -40,7 +41,9 @@ BEGIN
         CONSTRAINT FK_teacher_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
         CONSTRAINT FK_teacher_branch_scope FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id),
         CONSTRAINT FK_teacher_subject FOREIGN KEY (subject_id) REFERENCES management_schema.subject (subject_id),
-        CONSTRAINT FK_teacher_subject_department FOREIGN KEY (subject_department_id) REFERENCES management_schema.subject_department (department_id),
+        CONSTRAINT FK_teacher_subject_department FOREIGN KEY (subject_department_id) REFERENCES management_schema.subject_department (subject_department_id),
+        CONSTRAINT FK_teacher_role_department FOREIGN KEY (role_department_id) REFERENCES management_schema.department (role_department_id),
+        CONSTRAINT FK_teacher_role_department_branch_scope FOREIGN KEY (school_id, branch_id, role_department_id) REFERENCES management_schema.department (school_id, branch_id, role_department_id),
         CONSTRAINT FK_teacher_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id),
         CONSTRAINT FK_teacher_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)
     );
@@ -54,6 +57,94 @@ IF NOT EXISTS (
 BEGIN
     CREATE NONCLUSTERED INDEX IX_teacher_school_branch_active
         ON teachers_schema.teacher (school_id, branch_id, is_active);
+END;
+GO
+
+IF OBJECT_ID(N'teachers_schema.teacher', N'U') IS NOT NULL
+   AND COL_LENGTH(N'teachers_schema.teacher', N'department_id') IS NOT NULL
+   AND COL_LENGTH(N'teachers_schema.teacher', N'role_department_id') IS NULL
+BEGIN
+    EXEC sp_rename N'teachers_schema.teacher.department_id', N'role_department_id', N'COLUMN';
+END;
+GO
+
+IF COL_LENGTH(N'teachers_schema.teacher', N'role_department_id') IS NULL
+BEGIN
+    ALTER TABLE teachers_schema.teacher
+        ADD role_department_id BIGINT NULL;
+END;
+GO
+
+IF OBJECT_ID(N'teachers_schema.teacher', N'U') IS NOT NULL
+   AND OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+   AND COL_LENGTH(N'teachers_schema.teacher', N'role_department_id') IS NOT NULL
+   AND EXISTS (SELECT 1 FROM teachers_schema.teacher WHERE role_department_id IS NULL)
+BEGIN
+    INSERT INTO management_schema.department (school_id, branch_id, role_department_code, role_department_name, role)
+    SELECT DISTINCT t.school_id, t.branch_id, CONCAT(N'B', t.branch_id, N'-TCH'), N'Teaching Faculty', N'TEACHER'
+    FROM teachers_schema.teacher t
+    WHERE NOT EXISTS (
+        SELECT 1 FROM management_schema.department d
+        WHERE d.school_id = t.school_id AND d.branch_id = t.branch_id AND d.role_department_name = N'Teaching Faculty'
+    );
+
+    UPDATE t
+    SET t.role_department_id = d.role_department_id
+    FROM teachers_schema.teacher t
+    INNER JOIN management_schema.department d
+        ON d.school_id = t.school_id
+       AND d.branch_id = t.branch_id
+       AND d.role_department_name = N'Teaching Faculty'
+    WHERE t.role_department_id IS NULL;
+END;
+GO
+
+IF OBJECT_ID(N'teachers_schema.teacher', N'U') IS NOT NULL
+   AND OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM sys.columns
+        WHERE object_id = OBJECT_ID(N'teachers_schema.teacher')
+          AND name = N'role_department_id'
+          AND is_nullable = 1
+    )
+       AND NOT EXISTS (SELECT 1 FROM teachers_schema.teacher WHERE role_department_id IS NULL)
+    BEGIN
+        ALTER TABLE teachers_schema.teacher
+            ALTER COLUMN role_department_id BIGINT NOT NULL;
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.foreign_keys
+        WHERE name = N'FK_teacher_role_department'
+          AND parent_object_id = OBJECT_ID(N'teachers_schema.teacher')
+    )
+    BEGIN
+        ALTER TABLE teachers_schema.teacher
+            ADD CONSTRAINT FK_teacher_role_department
+            FOREIGN KEY (role_department_id) REFERENCES management_schema.department (role_department_id);
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.foreign_keys
+        WHERE name = N'FK_teacher_role_department_branch_scope'
+          AND parent_object_id = OBJECT_ID(N'teachers_schema.teacher')
+    )
+    BEGIN
+        ALTER TABLE teachers_schema.teacher
+            ADD CONSTRAINT FK_teacher_role_department_branch_scope
+            FOREIGN KEY (school_id, branch_id, role_department_id) REFERENCES management_schema.department (school_id, branch_id, role_department_id);
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.indexes
+        WHERE name = N'IX_teacher_role_department'
+          AND object_id = OBJECT_ID(N'teachers_schema.teacher')
+    )
+    BEGIN
+        CREATE NONCLUSTERED INDEX IX_teacher_role_department
+            ON teachers_schema.teacher (school_id, branch_id, role_department_id, is_active);
+    END;
 END;
 GO
 
@@ -73,7 +164,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE teachers_schema.teacher
         ADD CONSTRAINT FK_teacher_subject_department
-        FOREIGN KEY (subject_department_id) REFERENCES management_schema.subject_department (department_id);
+        FOREIGN KEY (subject_department_id) REFERENCES management_schema.subject_department (subject_department_id);
 END;
 GO
 

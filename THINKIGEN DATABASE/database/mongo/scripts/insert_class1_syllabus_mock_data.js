@@ -592,8 +592,81 @@
         }
     ];
 
-    // 3. Construct syllabus documents
+    // 3. Construct syllabus documents (including upload_status, file, and storage metadata)
+    const documentMetadataBySubject = {
+        "1": {
+            upload_status: "uploaded",
+            file: {
+                original_name: "class1_english_syllabus_v1.pdf",
+                extension: "pdf",
+                mime_type: "application/pdf",
+                size_bytes: NumberInt(428160),
+                checksum_sha256: "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef1"
+            },
+            storage: {
+                provider: "AWS_S3",
+                bucket: "thinkigen",
+                object_key: "syllabus/1/1/1/1/1/v1/class1_english_syllabus_v1.pdf"
+            }
+        },
+        "2": {
+            upload_status: "uploaded",
+            file: {
+                original_name: "class1_mathematics_syllabus_v1.pdf",
+                extension: "pdf",
+                mime_type: "application/pdf",
+                size_bytes: NumberInt(512400),
+                checksum_sha256: "b2c3d4e5f60718293a4b5c6d7e8f90a123456789abcdef0123456789abcdef02"
+            },
+            storage: {
+                provider: "AWS_S3",
+                bucket: "thinkigen",
+                object_key: "syllabus/1/1/1/1/2/v1/class1_mathematics_syllabus_v1.pdf"
+            }
+        },
+        "4": {
+            upload_status: "uploaded",
+            file: {
+                original_name: "class1_social_science_syllabus_v1.pdf",
+                extension: "pdf",
+                mime_type: "application/pdf",
+                size_bytes: NumberInt(389120),
+                checksum_sha256: "c3d4e5f60718293a4b5c6d7e8f90a1b23456789abcdef0123456789abcdef004"
+            },
+            storage: {
+                provider: "AWS_S3",
+                bucket: "thinkigen",
+                object_key: "syllabus/1/1/1/1/4/v1/class1_social_science_syllabus_v1.pdf"
+            }
+        },
+        "5": {
+            upload_status: "uploaded",
+            file: {
+                original_name: "class1_computer_science_syllabus_v1.pdf",
+                extension: "pdf",
+                mime_type: "application/pdf",
+                size_bytes: NumberInt(461824),
+                checksum_sha256: "d4e5f60718293a4b5c6d7e8f90a1b2c3456789abcdef0123456789abcdef0005"
+            },
+            storage: {
+                provider: "AWS_S3",
+                bucket: "thinkigen",
+                object_key: "syllabus/1/1/1/1/5/v1/class1_computer_science_syllabus_v1.pdf"
+            }
+        },
+        "6": {
+            upload_status: "pending",
+            file: null,
+            storage: null
+        }
+    };
+
     const documents = syllabi.map((item) => {
+        const docMeta = documentMetadataBySubject[String(item.subject_id)] || {
+            upload_status: "pending",
+            file: null,
+            storage: null
+        };
         return {
             school_id: toScopeId(1),
             branch_id: toScopeId(1),
@@ -601,6 +674,9 @@
             class_id: toScopeId(1),
             subject_id: item.subject_id,
             syllabus_version: NumberInt(1),
+            upload_status: docMeta.upload_status,
+            file: docMeta.file,
+            storage: docMeta.storage,
             chapters: item.chapters,
             is_active: true,
             created_at: now,
@@ -634,12 +710,12 @@
 
         if (result.upsertedCount > 0) {
             insertedCount += result.upsertedCount;
-            print(`  [+] Inserted Syllabus for Subject ID: ${doc.subject_id}`);
+            print(`  [+] Inserted Syllabus for Subject ID: ${doc.subject_id} (status: ${doc.upload_status})`);
         } else if (result.modifiedCount > 0) {
             modifiedCount += result.modifiedCount;
-            print(`  [*] Updated Syllabus for Subject ID: ${doc.subject_id}`);
+            print(`  [*] Updated Syllabus for Subject ID: ${doc.subject_id} (status: ${doc.upload_status})`);
         } else {
-            print(`  [-] Existing Syllabus already up to date for Subject ID: ${doc.subject_id}`);
+            print(`  [-] Existing Syllabus already up to date for Subject ID: ${doc.subject_id} (status: ${doc.upload_status})`);
         }
     });
 
@@ -667,7 +743,8 @@
                 if (c.topics) topCount += c.topics.length;
             });
         }
-        print(`  - Subject ID [${s.subject_id}]: ${chCount} chapters, ${topCount} total topics | is_active: ${s.is_active}`);
+        const docKey = s.storage && s.storage.object_key ? s.storage.object_key : "NULL (Pending Upload)";
+        print(`  - Subject ID [${s.subject_id}]: ${chCount} chapters, ${topCount} topics | upload_status: ${s.upload_status || "missing"} | path: ${docKey} | is_active: ${s.is_active}`);
     });
 
     print("==============================================================================\n");

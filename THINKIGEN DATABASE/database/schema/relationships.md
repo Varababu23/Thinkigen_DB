@@ -33,7 +33,8 @@ Do not create a new subject row merely to assign an existing subject to another 
 
 ## Department mappings
 
-- Subject departments (`management_schema.subject_department`) are institutional branch units scoped by `(school_id, branch_id, subject_id)`.
-- Teachers are linked to their department via `teachers_schema.teacher.subject_department_id`.
+- Institutional role departments (`management_schema.department`, PK `role_department_id`) are isolated per `(school_id, branch_id)` (with `branch_id = NULL` per school for Trust-wide `SUPER_ADMIN`) and referenced via `role_department_id` on `management_schema.management_staff`, `teachers_schema.teacher`, `student_schema.student`, and `transport_schema.staff`.
+- Subject departments (`management_schema.subject_department`, PK `subject_department_id`) are institutional branch units scoped by `(school_id, branch_id, subject_id)`.
+- Teachers are linked to their subject sub-department via `teachers_schema.teacher.subject_department_id` and their faculty role department via `teachers_schema.teacher.role_department_id`.
 - The subject department maintains denormalized, validated JSON arrays (`teacher_ids`, `user_ids`, `teacher_names`) for high-performance self-contained API payloads.
 - Head of Department (HOD) is designated via `hod_teacher_id` and `hod_user_id`.

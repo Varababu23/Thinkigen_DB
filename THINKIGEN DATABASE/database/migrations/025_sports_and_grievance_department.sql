@@ -131,13 +131,14 @@ END;
 GO
 
 -- -----------------------------------------------------------------------------
--- 5. COLUMN: finance_schema.fee_payment_transaction.status
+-- 5. COLUMN: finance_schema.fee_payment_transaction.status (aligned with 016_finance.sql)
 -- -----------------------------------------------------------------------------
-IF COL_LENGTH(N'finance_schema.fee_payment_transaction', N'status') IS NULL
+IF OBJECT_ID(N'finance_schema.fee_payment_transaction', N'U') IS NOT NULL
+   AND COL_LENGTH(N'finance_schema.fee_payment_transaction', N'status') IS NULL
 BEGIN
     PRINT N'Adding column status to finance_schema.fee_payment_transaction...';
     ALTER TABLE finance_schema.fee_payment_transaction
-        ADD [status] VARCHAR(50) NULL CONSTRAINT DF_fee_payment_transaction_status DEFAULT ('PENDING');
+        ADD [status] NVARCHAR(20) NOT NULL CONSTRAINT DF_fee_payment_transaction_status DEFAULT (N'SUCCESS') WITH VALUES;
 END;
 GO
 

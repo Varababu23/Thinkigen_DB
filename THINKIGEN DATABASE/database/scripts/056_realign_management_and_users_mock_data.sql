@@ -271,13 +271,51 @@ BEGIN
         (20, @DefaultSchoolId, @DefaultBranch2,  N'LIBRARIAN',            N'LIB-0003', N'Qamar',     NULL,     N'Jahan',       N'Campus Librarian',            N'Library Services',        N'lib_1220@schoolname.edu', N'+91 98450 11020', N'+91 98450 11920', N'FEMALE', '2021-04-15', N'M.Lib.I.Sc, B.A',              N'North Branch Lib L-03'),
         (21, @DefaultSchoolId, @DefaultBranch2,  N'LIBRARIAN',            N'LIB-0004', N'Radha',     NULL,     N'Krishnan',    N'Assistant Librarian',         N'Library Services',        N'lib_1221@schoolname.edu', N'+91 98450 11021', N'+91 98450 11921', N'FEMALE', '2022-07-01', N'B.Lib.I.Sc, B.Com',            N'North Branch Lib L-04');
 
-    -- MERGE / UPDATE existing management_staff rows
+    -- Ensure canonical departments exist for @DefaultSchoolId and branches
+    IF OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+    BEGIN
+        INSERT INTO management_schema.department (school_id, branch_id, role_department_code, role_department_name, role, is_active)
+        SELECT @DefaultSchoolId, NULL, CONCAT(N'S', @DefaultSchoolId, N'-IT'), N'Information Technology', N'SUPER_ADMIN', 1
+        WHERE NOT EXISTS (
+            SELECT 1 FROM management_schema.department d
+            WHERE d.school_id = @DefaultSchoolId AND d.branch_id IS NULL AND d.role_department_name = N'Information Technology'
+        );
+
+        INSERT INTO management_schema.department (school_id, branch_id, role_department_code, role_department_name, role, is_active)
+        SELECT b.school_id, b.branch_id, CONCAT(N'B', b.branch_id, N'-', tpl.code_suffix), tpl.role_department_name, tpl.role, 1
+        FROM management_schema.branch b
+        CROSS JOIN (
+            VALUES
+                (N'ADM',  N'General Administration',  N'ADMIN'),
+                (N'ACAD', N'Academic Administration', N'PRINCIPAL, VICE_PRINCIPAL'),
+                (N'TRN',  N'Transportation',          N'TRANSPORT'),
+                (N'FIN',  N'Finance & Accounts',      N'FINANCE'),
+                (N'LIB',  N'Library Services',        N'LIBRARIAN'),
+                (N'TCH',  N'Teaching Faculty',        N'TEACHER'),
+                (N'STU',  N'Student Affairs',         N'STUDENT')
+        ) AS tpl(code_suffix, role_department_name, role)
+        WHERE b.school_id = @DefaultSchoolId
+          AND NOT EXISTS (
+              SELECT 1 FROM management_schema.department d
+              WHERE d.school_id = b.school_id AND d.branch_id = b.branch_id AND d.role_department_name = tpl.role_department_name
+          );
+    END;
+
+    -- MERGE / UPDATE existing management_staff rows (with exact role_department_id)
     MERGE INTO management_schema.management_staff AS target
-    USING @Roster AS source
+    USING (
+        SELECT r.*, d.role_department_id
+        FROM @Roster r
+        INNER JOIN management_schema.department d
+            ON d.school_id = r.school_id
+           AND ((r.branch_id IS NULL AND d.branch_id IS NULL) OR (r.branch_id = d.branch_id))
+           AND d.role_department_name = r.department
+    ) AS source
     ON target.school_id = source.school_id AND target.user_id = source.user_id
     WHEN MATCHED THEN
         UPDATE SET
             target.branch_id          = source.branch_id,
+            target.role_department_id = source.role_department_id,
             target.role_name          = source.role_name,
             target.employee_code      = source.employee_code,
             target.first_name         = source.first_name,
@@ -298,7 +336,7 @@ BEGIN
     WHEN NOT MATCHED THEN
         INSERT
         (
-            user_id, school_id, branch_id, role_name, employee_code,
+            user_id, school_id, branch_id, role_department_id, role_name, employee_code,
             first_name, middle_name, last_name, designation, department,
             email_address, mobile_number, emergency_contact, gender,
             date_of_joining, qualification, office_room_number,
@@ -306,7 +344,7 @@ BEGIN
         )
         VALUES
         (
-            source.user_id, source.school_id, source.branch_id, source.role_name, source.employee_code,
+            source.user_id, source.school_id, source.branch_id, source.role_department_id, source.role_name, source.employee_code,
             source.first_name, source.middle_name, source.last_name, source.designation, source.department,
             source.email_address, source.mobile_number, source.emergency_contact, source.gender,
             source.date_of_joining, source.qualification, source.office_room_number,
@@ -345,11 +383,11 @@ PRINT N'-- Step 5: Linking teachers to subject departments...';
 IF OBJECT_ID(N'management_schema.subject_department', N'U') IS NOT NULL
 BEGIN
     UPDATE t
-    SET t.subject_department_id = sd.department_id
+    SET t.subject_department_id = sd.subject_department_id
     FROM teachers_schema.teacher t
     INNER JOIN management_schema.subject_department sd
         ON sd.school_id = t.school_id AND sd.branch_id = t.branch_id AND sd.subject_id = t.subject_id
-    WHERE t.subject_department_id IS NULL OR t.subject_department_id <> sd.department_id;
+    WHERE t.subject_department_id IS NULL OR t.subject_department_id <> sd.subject_department_id;
 
     PRINT N'  Updated department linkage on ' + CAST(@@ROWCOUNT AS NVARCHAR(10)) + N' teachers.';
 END;

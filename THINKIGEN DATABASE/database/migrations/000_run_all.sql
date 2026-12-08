@@ -14,6 +14,8 @@
 :r .\002_security.sql
 :r .\003_management.sql
 :r .\004_teacher.sql
+/* 017_exam creates management_schema.exam_schedule referenced by student_schema.exam_result in 005_student */
+:r .\017_exam.sql
 :r .\005_student.sql
 :r .\006_assessment.sql
 :r .\007_announcement.sql
@@ -26,7 +28,6 @@
 :r .\014_library.sql
 :r .\015_transport.sql
 :r .\016_finance.sql
-:r .\017_exam.sql
 :r .\018_student_achievements.sql
 :r .\019_student_residency_and_section_class_teacher.sql
 :r .\020_alumni.sql

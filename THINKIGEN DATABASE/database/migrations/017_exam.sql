@@ -379,7 +379,7 @@ BEGIN
 END;
 GO
 
--- Populate evaluated_by for existing schedules in EVALUATION / PUBLISHED_RESULTS / COMPLETED state
+-- Populate evaluated_by for existing schedules in EVALUATION / PUBLISHED_RESULTS / COMPLETED state or with exam_result rows
 IF OBJECT_ID(N'management_schema.exam_schedule', N'U') IS NOT NULL
    AND COL_LENGTH(N'management_schema.exam_schedule', N'evaluated_by') IS NOT NULL
 BEGIN
@@ -390,95 +390,53 @@ BEGIN
     FROM management_schema.exam_schedule es
     INNER JOIN management_schema.exam e
         ON e.exam_id = es.exam_id
-    LEFT JOIN teachers_schema.teacher_subject_assignment tsa
-        ON tsa.section_id = es.section_id
-       AND tsa.subject_id = es.subject_id
-       AND tsa.is_active = 1
+    OUTER APPLY (
+        SELECT TOP 1 tsa.teacher_id
+        FROM teachers_schema.teacher_subject_assignment tsa
+        WHERE tsa.school_id = es.school_id
+          AND tsa.branch_id = es.branch_id
+          AND tsa.academic_year_id = es.academic_year_id
+          AND tsa.section_id = es.section_id
+          AND tsa.subject_id = es.subject_id
+          AND tsa.is_active = 1
+        ORDER BY tsa.teacher_subject_assignment_id DESC
+    ) tsa
     WHERE es.evaluated_by IS NULL
       AND (
           es.status = N'COMPLETED'
           OR e.current_stage IN (N'EVALUATION', N'PUBLISHED_RESULTS')
       );
+
+    -- Guarded via dynamic SQL because 017_exam.sql executes before 005_student.sql on fresh database builds
+    IF OBJECT_ID(N'student_schema.exam_result', N'U') IS NOT NULL
+    BEGIN
+        EXEC sys.sp_executesql N'
+            UPDATE es
+            SET
+                es.evaluated_by = COALESCE(tsa.teacher_id, es.teacher_id),
+                es.updated_at   = SYSUTCDATETIME()
+            FROM management_schema.exam_schedule es
+            OUTER APPLY (
+                SELECT TOP 1 tsa.teacher_id
+                FROM teachers_schema.teacher_subject_assignment tsa
+                WHERE tsa.school_id = es.school_id
+                  AND tsa.branch_id = es.branch_id
+                  AND tsa.academic_year_id = es.academic_year_id
+                  AND tsa.section_id = es.section_id
+                  AND tsa.subject_id = es.subject_id
+                  AND tsa.is_active = 1
+                ORDER BY tsa.teacher_subject_assignment_id DESC
+            ) tsa
+            WHERE es.evaluated_by IS NULL
+              AND EXISTS (
+                  SELECT 1
+                  FROM student_schema.exam_result er
+                  WHERE er.exam_schedule_id = es.exam_schedule_id
+                    AND er.is_active = 1
+              );';
+    END;
 END;
 GO
 
-/* -------------------------------------------------------------------------- */
-/* Diagnostic View: management_schema.vw_exam_stage_details                   */
-/* -------------------------------------------------------------------------- */
-
-IF OBJECT_ID(N'management_schema.vw_exam_stage_details', N'V') IS NOT NULL
-BEGIN
-    DROP VIEW management_schema.vw_exam_stage_details;
-END;
-GO
-
-CREATE VIEW management_schema.vw_exam_stage_details
-AS
-SELECT
-    e.exam_id,
-    e.school_id,
-    e.branch_id,
-    e.academic_year_id,
-    e.class_id,
-    sc.class_name,
-    e.section_id,
-    sec.section_name,
-    e.exam_name,
-    e.exam_category,
-    e.start_date,
-    e.end_date,
-    e.status,
-    e.current_stage,
-    e.stage_updated_at,
-    ISNULL(sched.scheduled_papers_count, 0) AS scheduled_papers_count,
-    ISNULL(res.results_recorded_count, 0)   AS results_recorded_count,
-    ISNULL(res.results_published_count, 0)  AS results_published_count,
-    CASE
-        WHEN ISNULL(res.results_published_count, 0) > 0 AND e.status = N'COMPLETED'
-            THEN N'PUBLISHED_RESULTS'
-        WHEN ISNULL(res.results_recorded_count, 0) > 0 OR CAST(SYSUTCDATETIME() AS DATE) >= e.start_date
-            THEN N'EVALUATION'
-        WHEN ISNULL(sched.scheduled_papers_count, 0) > 0
-            THEN N'SCHEDULE_AND_ANNOUNCE'
-        ELSE N'CREATE_AND_CONFIGURE'
-    END AS computed_stage,
-    CASE
-        WHEN e.current_stage = CASE
-            WHEN ISNULL(res.results_published_count, 0) > 0 AND e.status = N'COMPLETED'
-                THEN N'PUBLISHED_RESULTS'
-            WHEN ISNULL(res.results_recorded_count, 0) > 0 OR CAST(SYSUTCDATETIME() AS DATE) >= e.start_date
-                THEN N'EVALUATION'
-            WHEN ISNULL(sched.scheduled_papers_count, 0) > 0
-                THEN N'SCHEDULE_AND_ANNOUNCE'
-            ELSE N'CREATE_AND_CONFIGURE'
-        END THEN CAST(1 AS BIT)
-        ELSE CAST(0 AS BIT)
-    END AS is_stage_synchronized,
-    e.is_active
-FROM management_schema.exam e
-INNER JOIN management_schema.school_class sc
-    ON sc.class_id = e.class_id
-INNER JOIN management_schema.section sec
-    ON sec.section_id = e.section_id
-LEFT JOIN (
-    SELECT exam_id, COUNT(1) AS scheduled_papers_count
-    FROM management_schema.exam_schedule
-    WHERE is_active = 1
-    GROUP BY exam_id
-) sched
-    ON sched.exam_id = e.exam_id
-LEFT JOIN (
-    SELECT
-        es.exam_id,
-        COUNT(er.exam_result_id) AS results_recorded_count,
-        SUM(CASE WHEN er.published_at IS NOT NULL THEN 1 ELSE 0 END) AS results_published_count
-    FROM management_schema.exam_schedule es
-    INNER JOIN student_schema.exam_result er
-        ON er.exam_schedule_id = es.exam_schedule_id
-    WHERE es.is_active = 1 AND er.is_active = 1
-    GROUP BY es.exam_id
-) res
-    ON res.exam_id = e.exam_id;
-GO
 
 

@@ -57,6 +57,7 @@ class StudentBase(BaseModel):
 class StudentCreate(StudentBase):
     school_id: int = Field(..., ge=1)
     branch_id: int = Field(..., ge=1)
+    role_department_id: Optional[int] = Field(None, ge=1)
     academic_year_id: int = Field(..., ge=1)
     class_id: int = Field(..., ge=1)
     section_id: int = Field(..., ge=1)
@@ -97,6 +98,7 @@ class StudentResponse(StudentBase):
     student_id: int
     school_id: int
     branch_id: int
+    role_department_id: Optional[int] = Field(None, ge=1)
     academic_year_id: int
     class_id: int
     section_id: int

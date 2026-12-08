@@ -104,21 +104,36 @@ BEGIN TRY
     /* -------------------------------------------------------------------------- */
     /* 2. SEED: transport_schema.staff (8 Staff: Users 7..14)                      */
     /* -------------------------------------------------------------------------- */
+    IF OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+    BEGIN
+        INSERT INTO management_schema.department (school_id, branch_id, role_department_code, role_department_name, role, is_active, created_by)
+        SELECT b.school_id, b.branch_id, CONCAT(N'B', b.branch_id, N'-TRN'), N'Transportation', N'TRANSPORT', 1, 1
+        FROM management_schema.branch b
+        WHERE b.school_id = 1 AND b.branch_id IN (1, 2)
+          AND NOT EXISTS (
+              SELECT 1 FROM management_schema.department d
+              WHERE d.school_id = b.school_id AND d.branch_id = b.branch_id AND d.role_department_name = N'Transportation'
+          );
+    END;
+
+    DECLARE @TrnDeptB1 BIGINT = (SELECT TOP 1 role_department_id FROM management_schema.department WHERE school_id = 1 AND branch_id = 1 AND role_department_name = N'Transportation');
+    DECLARE @TrnDeptB2 BIGINT = (SELECT TOP 1 role_department_id FROM management_schema.department WHERE school_id = 1 AND branch_id = 2 AND role_department_name = N'Transportation');
+
     SET IDENTITY_INSERT transport_schema.staff ON;
     INSERT INTO transport_schema.staff
-      (staff_id, school_id, branch_id, user_id, staff_name, staff_type, experience, mobile_number, license_number,
+      (staff_id, school_id, branch_id, role_department_id, user_id, staff_name, staff_type, experience, mobile_number, license_number,
        license_expiry_date, status, is_active, created_by)
     VALUES
       -- Drivers (Users 7..10)
-      (1, 1, 1, 7,  N'Ravi Kumar',   N'DRIVER',    12, N'919800000001', N'TS-DRV-1001', '2028-12-31', N'ACTIVE', 1, 1),
-      (2, 1, 1, 8,  N'Suresh Naidu', N'DRIVER',     9, N'919800000002', N'TS-DRV-1002', '2028-12-31', N'ACTIVE', 1, 1),
-      (3, 1, 2, 9,  N'Vijay Reddy',  N'DRIVER',    14, N'919800000003', N'TS-DRV-2001', '2028-12-31', N'ACTIVE', 1, 1),
-      (4, 1, 2, 10, N'Prakash Rao',  N'DRIVER',     8, N'919800000004', N'TS-DRV-2002', '2028-12-31', N'ACTIVE', 1, 1),
+      (1, 1, 1, @TrnDeptB1, 7,  N'Ravi Kumar',   N'DRIVER',    12, N'919800000001', N'TS-DRV-1001', '2028-12-31', N'ACTIVE', 1, 1),
+      (2, 1, 1, @TrnDeptB1, 8,  N'Suresh Naidu', N'DRIVER',     9, N'919800000002', N'TS-DRV-1002', '2028-12-31', N'ACTIVE', 1, 1),
+      (3, 1, 2, @TrnDeptB2, 9,  N'Vijay Reddy',  N'DRIVER',    14, N'919800000003', N'TS-DRV-2001', '2028-12-31', N'ACTIVE', 1, 1),
+      (4, 1, 2, @TrnDeptB2, 10, N'Prakash Rao',  N'DRIVER',     8, N'919800000004', N'TS-DRV-2002', '2028-12-31', N'ACTIVE', 1, 1),
       -- Attendants (Users 11..14)
-      (5, 1, 1, 11, N'Mohan Rao',    N'ATTENDANT',  5, N'919800000005', NULL,            NULL,         N'ACTIVE', 1, 1),
-      (6, 1, 1, 12, N'Karthik Rao',  N'ATTENDANT',  4, N'919800000006', NULL,            NULL,         N'ACTIVE', 1, 1),
-      (7, 1, 2, 13, N'Imran Ali',    N'ATTENDANT',  6, N'919800000007', NULL,            NULL,         N'ACTIVE', 1, 1),
-      (8, 1, 2, 14, N'Anil Kumar',   N'ATTENDANT',  3, N'919800000008', NULL,            NULL,         N'ACTIVE', 1, 1);
+      (5, 1, 1, @TrnDeptB1, 11, N'Mohan Rao',    N'ATTENDANT',  5, N'919800000005', NULL,            NULL,         N'ACTIVE', 1, 1),
+      (6, 1, 1, @TrnDeptB1, 12, N'Karthik Rao',  N'ATTENDANT',  4, N'919800000006', NULL,            NULL,         N'ACTIVE', 1, 1),
+      (7, 1, 2, @TrnDeptB2, 13, N'Imran Ali',    N'ATTENDANT',  6, N'919800000007', NULL,            NULL,         N'ACTIVE', 1, 1),
+      (8, 1, 2, @TrnDeptB2, 14, N'Anil Kumar',   N'ATTENDANT',  3, N'919800000008', NULL,            NULL,         N'ACTIVE', 1, 1);
     SET IDENTITY_INSERT transport_schema.staff OFF;
     PRINT N'✔ Seeded transport_schema.staff (8 rows: 4 Drivers + 4 Attendants)';
 

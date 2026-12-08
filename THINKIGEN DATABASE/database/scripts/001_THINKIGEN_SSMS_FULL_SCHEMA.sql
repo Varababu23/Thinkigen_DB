@@ -301,6 +301,18 @@ BEGIN
 END;
 GO
 
+IF OBJECT_ID(N'management_schema.branch', N'U') IS NOT NULL
+   AND NOT EXISTS (
+       SELECT 1 FROM sys.indexes
+       WHERE name = N'UQ_branch_school_scope'
+         AND object_id = OBJECT_ID(N'management_schema.branch')
+   )
+BEGIN
+    CREATE UNIQUE NONCLUSTERED INDEX UQ_branch_school_scope
+        ON management_schema.branch (school_id, branch_id);
+END;
+GO
+
 IF OBJECT_ID(N'management_schema.academic_year', N'U') IS NULL
 BEGIN
     CREATE TABLE management_schema.academic_year
@@ -333,6 +345,7 @@ BEGIN
     (
         class_id           BIGINT          NOT NULL IDENTITY(1, 1),
         school_id          BIGINT          NOT NULL,
+        branch_id          BIGINT          NOT NULL,
         class_name         NVARCHAR(150)   NOT NULL,
         display_order      INT             NULL,
         is_active          BIT             NOT NULL CONSTRAINT DF_school_class_is_active DEFAULT (1),
@@ -342,11 +355,181 @@ BEGIN
         updated_by         BIGINT          NULL,
         row_version        ROWVERSION      NOT NULL,
         CONSTRAINT PK_school_class PRIMARY KEY CLUSTERED (class_id),
-        CONSTRAINT UQ_school_class_school_name UNIQUE NONCLUSTERED (school_id, class_name),
+        CONSTRAINT UQ_school_class_branch_name UNIQUE NONCLUSTERED (school_id, branch_id, class_name),
         CONSTRAINT FK_school_class_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
+        CONSTRAINT FK_school_class_branch FOREIGN KEY (branch_id) REFERENCES management_schema.branch (branch_id),
+        CONSTRAINT FK_school_class_branch_scope FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id),
         CONSTRAINT FK_school_class_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id),
         CONSTRAINT FK_school_class_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)
     );
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.school_class', N'U') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.school_class', N'branch_id') IS NULL
+BEGIN
+    ALTER TABLE management_schema.school_class
+        ADD branch_id BIGINT NULL;
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.school_class', N'U') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.school_class', N'branch_id') IS NOT NULL
+   AND EXISTS (SELECT 1 FROM management_schema.school_class WHERE branch_id IS NULL)
+BEGIN
+    CREATE TABLE #sc_branch_hint (
+        class_id  BIGINT NOT NULL,
+        branch_id BIGINT NOT NULL
+    );
+
+    IF OBJECT_ID(N'management_schema.class_subject', N'U') IS NOT NULL
+        EXEC sp_executesql N'
+            INSERT INTO #sc_branch_hint (class_id, branch_id)
+            SELECT cs.class_id, cs.branch_id
+            FROM management_schema.class_subject cs
+            WHERE cs.branch_id IS NOT NULL;';
+
+    IF OBJECT_ID(N'student_schema.student', N'U') IS NOT NULL
+        EXEC sp_executesql N'
+            INSERT INTO #sc_branch_hint (class_id, branch_id)
+            SELECT st.class_id, st.branch_id
+            FROM student_schema.student st
+            WHERE st.branch_id IS NOT NULL AND st.class_id IS NOT NULL;';
+
+    ;WITH RankedHint AS (
+        SELECT
+            class_id,
+            branch_id,
+            ROW_NUMBER() OVER (PARTITION BY class_id ORDER BY COUNT(*) DESC, branch_id ASC) AS rn
+        FROM #sc_branch_hint
+        GROUP BY class_id, branch_id
+    ),
+    InferredBranch AS (
+        SELECT
+            sc.class_id,
+            COALESCE(
+                CASE
+                    WHEN sc.class_name LIKE N'% - Central' THEN (SELECT TOP 1 b.branch_id FROM management_schema.branch b WHERE b.school_id = sc.school_id AND (b.branch_code = N'BR-01' OR b.branch_name LIKE N'Central%') ORDER BY b.branch_id)
+                    WHEN sc.class_name LIKE N'% - North'   THEN (SELECT TOP 1 b.branch_id FROM management_schema.branch b WHERE b.school_id = sc.school_id AND (b.branch_code = N'BR-02' OR b.branch_name LIKE N'North%') ORDER BY b.branch_id)
+                    WHEN sc.class_name LIKE N'% - City'    THEN (SELECT TOP 1 b.branch_id FROM management_schema.branch b WHERE b.school_id = sc.school_id AND b.branch_name LIKE N'City%' ORDER BY b.branch_id)
+                    WHEN sc.class_name LIKE N'% - Lake'    THEN (SELECT TOP 1 b.branch_id FROM management_schema.branch b WHERE b.school_id = sc.school_id AND b.branch_name LIKE N'Lake%' ORDER BY b.branch_id)
+                END,
+                (SELECT rh.branch_id FROM RankedHint rh WHERE rh.class_id = sc.class_id AND rh.rn = 1),
+                (SELECT TOP 1 b.branch_id FROM management_schema.branch b WHERE b.school_id = sc.school_id ORDER BY b.branch_id ASC)
+            ) AS target_branch_id
+        FROM management_schema.school_class sc
+        WHERE sc.branch_id IS NULL
+    )
+    UPDATE sc
+    SET sc.branch_id = ib.target_branch_id
+    FROM management_schema.school_class sc
+    INNER JOIN InferredBranch ib ON ib.class_id = sc.class_id
+    WHERE sc.branch_id IS NULL
+      AND ib.target_branch_id IS NOT NULL;
+
+    DROP TABLE #sc_branch_hint;
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.school_class', N'U') IS NOT NULL
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM sys.columns
+        WHERE object_id = OBJECT_ID(N'management_schema.school_class')
+          AND name = N'branch_id'
+          AND is_nullable = 1
+    )
+       AND NOT EXISTS (SELECT 1 FROM management_schema.school_class WHERE branch_id IS NULL)
+    BEGIN
+        ALTER TABLE management_schema.school_class
+            ALTER COLUMN branch_id BIGINT NOT NULL;
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.foreign_keys
+        WHERE name = N'FK_school_class_branch'
+          AND parent_object_id = OBJECT_ID(N'management_schema.school_class')
+    )
+    BEGIN
+        ALTER TABLE management_schema.school_class
+            ADD CONSTRAINT FK_school_class_branch
+            FOREIGN KEY (branch_id) REFERENCES management_schema.branch (branch_id);
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.foreign_keys
+        WHERE name = N'FK_school_class_branch_scope'
+          AND parent_object_id = OBJECT_ID(N'management_schema.school_class')
+    )
+       AND EXISTS (
+           SELECT 1 FROM sys.indexes
+           WHERE name = N'UQ_branch_school_scope'
+             AND object_id = OBJECT_ID(N'management_schema.branch')
+       )
+    BEGIN
+        ALTER TABLE management_schema.school_class
+            ADD CONSTRAINT FK_school_class_branch_scope
+            FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id);
+    END;
+
+    IF EXISTS (
+        SELECT 1 FROM sys.key_constraints
+        WHERE name = N'UQ_school_class_school_name'
+          AND parent_object_id = OBJECT_ID(N'management_schema.school_class')
+    )
+    BEGIN
+        ALTER TABLE management_schema.school_class
+            DROP CONSTRAINT UQ_school_class_school_name;
+    END;
+    ELSE IF EXISTS (
+        SELECT 1 FROM sys.indexes
+        WHERE name = N'UQ_school_class_school_name'
+          AND object_id = OBJECT_ID(N'management_schema.school_class')
+    )
+    BEGIN
+        DROP INDEX UQ_school_class_school_name ON management_schema.school_class;
+    END;
+
+    ;WITH Renamed AS (
+        SELECT
+            sc.class_id,
+            sc.school_id,
+            sc.branch_id,
+            CASE
+                WHEN sc.class_name LIKE N'Class [0-9]% - %'
+                    THEN RTRIM(LEFT(sc.class_name, CHARINDEX(N' - ', sc.class_name) - 1))
+                ELSE sc.class_name
+            END AS clean_name
+        FROM management_schema.school_class sc
+    )
+    UPDATE sc
+    SET sc.class_name = r.clean_name,
+        sc.updated_at = SYSUTCDATETIME()
+    FROM management_schema.school_class sc
+    INNER JOIN Renamed r ON r.class_id = sc.class_id
+    WHERE r.clean_name <> sc.class_name
+      AND NOT EXISTS (
+          SELECT 1 FROM management_schema.school_class dup
+          WHERE dup.school_id = sc.school_id
+            AND dup.branch_id = sc.branch_id
+            AND dup.class_name = r.clean_name
+            AND dup.class_id <> sc.class_id
+      );
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.key_constraints
+        WHERE name = N'UQ_school_class_branch_name'
+          AND parent_object_id = OBJECT_ID(N'management_schema.school_class')
+    )
+       AND NOT EXISTS (
+           SELECT 1 FROM sys.indexes
+           WHERE name = N'UQ_school_class_branch_name'
+             AND object_id = OBJECT_ID(N'management_schema.school_class')
+       )
+    BEGIN
+        ALTER TABLE management_schema.school_class
+            ADD CONSTRAINT UQ_school_class_branch_name UNIQUE NONCLUSTERED (school_id, branch_id, class_name);
+    END;
 END;
 GO
 
@@ -567,6 +750,14 @@ GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UQ_school_class_school_scope' AND object_id = OBJECT_ID(N'management_schema.school_class'))
     CREATE UNIQUE NONCLUSTERED INDEX UQ_school_class_school_scope ON management_schema.school_class (school_id, class_id);
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UQ_school_class_branch_scope' AND object_id = OBJECT_ID(N'management_schema.school_class'))
+    CREATE UNIQUE NONCLUSTERED INDEX UQ_school_class_branch_scope ON management_schema.school_class (school_id, branch_id, class_id);
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_school_class_branch_active' AND object_id = OBJECT_ID(N'management_schema.school_class'))
+    CREATE NONCLUSTERED INDEX IX_school_class_branch_active
+        ON management_schema.school_class (school_id, branch_id, is_active, display_order)
+        INCLUDE (class_id, class_name);
+GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UQ_section_class_scope' AND object_id = OBJECT_ID(N'management_schema.section'))
     CREATE UNIQUE NONCLUSTERED INDEX UQ_section_class_scope ON management_schema.section (class_id, section_id);
 GO
@@ -579,26 +770,26 @@ IF OBJECT_ID(N'management_schema.subject_department', N'U') IS NULL
 BEGIN
     CREATE TABLE management_schema.subject_department
     (
-        department_id       BIGINT          NOT NULL IDENTITY(1, 1),
-        school_id           BIGINT          NOT NULL,
-        branch_id           BIGINT          NOT NULL,
-        subject_id          BIGINT          NOT NULL,
-        department_code     NVARCHAR(50)    NOT NULL,
-        department_name     NVARCHAR(150)   NOT NULL,
-        hod_teacher_id      BIGINT          NULL,
-        hod_user_id         BIGINT          NULL,
-        teacher_ids         NVARCHAR(MAX)   NULL,
-        user_ids            NVARCHAR(MAX)   NULL,
-        teacher_names       NVARCHAR(MAX)   NULL,
-        is_active           BIT             NOT NULL CONSTRAINT DF_subject_department_is_active DEFAULT (1),
-        created_at          DATETIME2(0)    NOT NULL CONSTRAINT DF_subject_department_created_at DEFAULT (SYSUTCDATETIME()),
-        created_by          BIGINT          NULL,
-        updated_at          DATETIME2(0)    NOT NULL CONSTRAINT DF_subject_department_updated_at DEFAULT (SYSUTCDATETIME()),
-        updated_by          BIGINT          NULL,
-        row_version         ROWVERSION      NOT NULL,
-        CONSTRAINT PK_subject_department PRIMARY KEY CLUSTERED (department_id),
+        subject_department_id   BIGINT          NOT NULL IDENTITY(1, 1),
+        school_id               BIGINT          NOT NULL,
+        branch_id               BIGINT          NOT NULL,
+        subject_id              BIGINT          NOT NULL,
+        subject_department_code NVARCHAR(50)    NOT NULL,
+        subject_department_name NVARCHAR(150)   NOT NULL,
+        hod_teacher_id        BIGINT          NULL,
+        hod_user_id           BIGINT          NULL,
+        teacher_ids           NVARCHAR(MAX)   NULL,
+        user_ids              NVARCHAR(MAX)   NULL,
+        teacher_names         NVARCHAR(MAX)   NULL,
+        is_active             BIT             NOT NULL CONSTRAINT DF_subject_department_is_active DEFAULT (1),
+        created_at            DATETIME2(0)    NOT NULL CONSTRAINT DF_subject_department_created_at DEFAULT (SYSUTCDATETIME()),
+        created_by            BIGINT          NULL,
+        updated_at            DATETIME2(0)    NOT NULL CONSTRAINT DF_subject_department_updated_at DEFAULT (SYSUTCDATETIME()),
+        updated_by            BIGINT          NULL,
+        row_version           ROWVERSION      NOT NULL,
+        CONSTRAINT PK_subject_department PRIMARY KEY CLUSTERED (subject_department_id),
         CONSTRAINT UQ_subject_department_scope UNIQUE NONCLUSTERED (school_id, branch_id, subject_id),
-        CONSTRAINT UQ_subject_department_branch_code UNIQUE NONCLUSTERED (school_id, branch_id, department_code),
+        CONSTRAINT UQ_subject_department_branch_code UNIQUE NONCLUSTERED (school_id, branch_id, subject_department_code),
         CONSTRAINT FK_subject_department_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
         CONSTRAINT FK_subject_department_branch FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id),
         CONSTRAINT FK_subject_department_subject FOREIGN KEY (subject_id) REFERENCES management_schema.subject (subject_id),
@@ -612,11 +803,35 @@ BEGIN
 END;
 GO
 
+IF OBJECT_ID(N'management_schema.subject_department', N'U') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.subject_department', N'department_id') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.subject_department', N'subject_department_id') IS NULL
+BEGIN
+    EXEC sp_rename N'management_schema.subject_department.department_id', N'subject_department_id', N'COLUMN';
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.subject_department', N'U') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.subject_department', N'department_code') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.subject_department', N'subject_department_code') IS NULL
+BEGIN
+    EXEC sp_rename N'management_schema.subject_department.department_code', N'subject_department_code', N'COLUMN';
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.subject_department', N'U') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.subject_department', N'department_name') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.subject_department', N'subject_department_name') IS NULL
+BEGIN
+    EXEC sp_rename N'management_schema.subject_department.department_name', N'subject_department_name', N'COLUMN';
+END;
+GO
+
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_subject_department_branch_active' AND object_id = OBJECT_ID(N'management_schema.subject_department'))
 BEGIN
     CREATE NONCLUSTERED INDEX IX_subject_department_branch_active 
         ON management_schema.subject_department (branch_id, is_active) 
-        INCLUDE (subject_id, department_name);
+        INCLUDE (subject_id, subject_department_name);
 END;
 GO
 
@@ -624,7 +839,122 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_subject_department_su
 BEGIN
     CREATE NONCLUSTERED INDEX IX_subject_department_subject_active 
         ON management_schema.subject_department (subject_id, is_active) 
-        INCLUDE (branch_id, department_name);
+        INCLUDE (branch_id, subject_department_name);
+END;
+GO
+
+/* -------------------------------------------------------------------------- */
+/* management_schema.department (Single Institutional Department Master)      */
+/* -------------------------------------------------------------------------- */
+
+IF OBJECT_ID(N'management_schema.department', N'U') IS NULL
+BEGIN
+    CREATE TABLE management_schema.department
+    (
+        role_department_id   BIGINT          NOT NULL IDENTITY(1, 1),
+        school_id            BIGINT          NOT NULL,
+        branch_id            BIGINT          NULL,
+        role_department_code NVARCHAR(30)    NOT NULL,
+        role_department_name NVARCHAR(150)   NOT NULL,
+        role                 NVARCHAR(100)   NOT NULL,
+        is_active            BIT             NOT NULL CONSTRAINT DF_department_is_active DEFAULT (1),
+        created_at           DATETIME2(0)    NOT NULL CONSTRAINT DF_department_created_at DEFAULT (SYSUTCDATETIME()),
+        created_by           BIGINT          NULL,
+        updated_at           DATETIME2(0)    NOT NULL CONSTRAINT DF_department_updated_at DEFAULT (SYSUTCDATETIME()),
+        updated_by           BIGINT          NULL,
+        row_version          ROWVERSION      NOT NULL,
+        CONSTRAINT PK_department PRIMARY KEY CLUSTERED (role_department_id),
+        CONSTRAINT UQ_department_school_code UNIQUE NONCLUSTERED (school_id, role_department_code),
+        CONSTRAINT UQ_department_branch_name UNIQUE NONCLUSTERED (school_id, branch_id, role_department_name),
+        CONSTRAINT UQ_department_school_scope UNIQUE NONCLUSTERED (school_id, role_department_id),
+        CONSTRAINT UQ_department_branch_scope UNIQUE NONCLUSTERED (school_id, branch_id, role_department_id),
+        CONSTRAINT CK_department_code_upper CHECK
+            (role_department_code = UPPER(LTRIM(RTRIM(role_department_code))) AND LEN(LTRIM(RTRIM(role_department_code))) >= 2),
+        CONSTRAINT CK_department_name_not_blank CHECK (LEN(LTRIM(RTRIM(role_department_name))) > 0),
+        CONSTRAINT CK_department_role_not_blank CHECK (LEN(LTRIM(RTRIM(role))) > 0),
+        CONSTRAINT FK_department_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
+        CONSTRAINT FK_department_branch FOREIGN KEY (branch_id) REFERENCES management_schema.branch (branch_id),
+        CONSTRAINT FK_department_branch_scope FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id),
+        CONSTRAINT FK_department_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id),
+        CONSTRAINT FK_department_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)
+    );
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.department', N'department_id') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.department', N'role_department_id') IS NULL
+BEGIN
+    EXEC sp_rename N'management_schema.department.department_id', N'role_department_id', N'COLUMN';
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.department', N'department_code') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.department', N'role_department_code') IS NULL
+BEGIN
+    DECLARE @DropDeptCodeChecks NVARCHAR(MAX) = N'';
+    SELECT @DropDeptCodeChecks = @DropDeptCodeChecks
+        + N'ALTER TABLE management_schema.department DROP CONSTRAINT ' + QUOTENAME(cc.name) + N';' + CHAR(10)
+    FROM sys.check_constraints cc
+    WHERE cc.parent_object_id = OBJECT_ID(N'management_schema.department')
+      AND (cc.name = N'CK_department_code_upper' OR cc.definition LIKE N'%department_code%');
+    IF LEN(@DropDeptCodeChecks) > 0
+        EXEC sp_executesql @DropDeptCodeChecks;
+
+    EXEC sp_rename N'management_schema.department.department_code', N'role_department_code', N'COLUMN';
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.department', N'department_name') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.department', N'role_department_name') IS NULL
+BEGIN
+    DECLARE @DropDeptNameChecks NVARCHAR(MAX) = N'';
+    SELECT @DropDeptNameChecks = @DropDeptNameChecks
+        + N'ALTER TABLE management_schema.department DROP CONSTRAINT ' + QUOTENAME(cc.name) + N';' + CHAR(10)
+    FROM sys.check_constraints cc
+    WHERE cc.parent_object_id = OBJECT_ID(N'management_schema.department')
+      AND (cc.name = N'CK_department_name_not_blank' OR cc.definition LIKE N'%department_name%');
+    IF LEN(@DropDeptNameChecks) > 0
+        EXEC sp_executesql @DropDeptNameChecks;
+
+    EXEC sp_rename N'management_schema.department.department_name', N'role_department_name', N'COLUMN';
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.department', N'role_department_code') IS NOT NULL
+   AND NOT EXISTS (
+       SELECT 1 FROM sys.check_constraints
+       WHERE name = N'CK_department_code_upper'
+         AND parent_object_id = OBJECT_ID(N'management_schema.department')
+   )
+BEGIN
+    ALTER TABLE management_schema.department WITH CHECK
+        ADD CONSTRAINT CK_department_code_upper CHECK
+            (role_department_code = UPPER(LTRIM(RTRIM(role_department_code))) AND LEN(LTRIM(RTRIM(role_department_code))) >= 2);
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.department', N'role_department_name') IS NOT NULL
+   AND NOT EXISTS (
+       SELECT 1 FROM sys.check_constraints
+       WHERE name = N'CK_department_name_not_blank'
+         AND parent_object_id = OBJECT_ID(N'management_schema.department')
+   )
+BEGIN
+    ALTER TABLE management_schema.department WITH CHECK
+        ADD CONSTRAINT CK_department_name_not_blank CHECK (LEN(LTRIM(RTRIM(role_department_name))) > 0);
+END;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_department_scope_active' AND object_id = OBJECT_ID(N'management_schema.department'))
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_department_scope_active
+        ON management_schema.department (school_id, branch_id, is_active)
+        INCLUDE (role_department_id, role_department_code, role_department_name, role);
 END;
 GO
 
@@ -640,6 +970,7 @@ BEGIN
         user_id             BIGINT          NULL,
         school_id           BIGINT          NOT NULL,
         branch_id           BIGINT          NULL,
+        role_department_id  BIGINT          NOT NULL,
         role_name           NVARCHAR(50)    NOT NULL,
         employee_code       NVARCHAR(50)    NOT NULL,
         first_name          NVARCHAR(100)   NOT NULL,
@@ -698,9 +1029,140 @@ BEGIN
         CONSTRAINT FK_management_staff_user FOREIGN KEY (user_id) REFERENCES security_schema.users (user_id),
         CONSTRAINT FK_management_staff_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
         CONSTRAINT FK_management_staff_branch FOREIGN KEY (branch_id) REFERENCES management_schema.branch (branch_id),
+        CONSTRAINT FK_management_staff_role_department FOREIGN KEY (role_department_id) REFERENCES management_schema.department (role_department_id),
+        CONSTRAINT FK_management_staff_role_department_scope FOREIGN KEY (school_id, role_department_id) REFERENCES management_schema.department (school_id, role_department_id),
+        CONSTRAINT FK_management_staff_role_department_branch_scope FOREIGN KEY (school_id, branch_id, role_department_id) REFERENCES management_schema.department (school_id, branch_id, role_department_id),
         CONSTRAINT FK_management_staff_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id),
         CONSTRAINT FK_management_staff_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)
     );
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.management_staff', N'U') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.management_staff', N'department_id') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.management_staff', N'role_department_id') IS NULL
+BEGIN
+    EXEC sp_rename N'management_schema.management_staff.department_id', N'role_department_id', N'COLUMN';
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.management_staff', N'U') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.management_staff', N'role_department_id') IS NULL
+BEGIN
+    ALTER TABLE management_schema.management_staff
+        ADD role_department_id BIGINT NULL;
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.management_staff', N'U') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.management_staff', N'role_department_id') IS NOT NULL
+   AND EXISTS (SELECT 1 FROM management_schema.management_staff WHERE role_department_id IS NULL)
+BEGIN
+    -- Seed canonical departments for any existing schools & branches missing them
+    INSERT INTO management_schema.department (school_id, branch_id, role_department_code, role_department_name, role)
+    SELECT s.school_id, NULL, CONCAT(N'S', s.school_id, N'-IT'), N'Information Technology', N'SUPER_ADMIN'
+    FROM management_schema.school s
+    WHERE NOT EXISTS (
+        SELECT 1 FROM management_schema.department d
+        WHERE d.school_id = s.school_id AND d.branch_id IS NULL AND d.role_department_name = N'Information Technology'
+    );
+
+    INSERT INTO management_schema.department (school_id, branch_id, role_department_code, role_department_name, role)
+    SELECT b.school_id, b.branch_id, CONCAT(N'B', b.branch_id, N'-', tpl.code_suffix), tpl.role_department_name, tpl.role
+    FROM management_schema.branch b
+    CROSS JOIN (
+        VALUES
+            (N'ADM',  N'General Administration',  N'ADMIN'),
+            (N'ACAD', N'Academic Administration', N'PRINCIPAL, VICE_PRINCIPAL'),
+            (N'TRN',  N'Transportation',          N'TRANSPORT'),
+            (N'FIN',  N'Finance & Accounts',      N'FINANCE'),
+            (N'LIB',  N'Library Services',        N'LIBRARIAN'),
+            (N'TCH',  N'Teaching Faculty',        N'TEACHER'),
+            (N'STU',  N'Student Affairs',         N'STUDENT')
+    ) AS tpl(code_suffix, role_department_name, role)
+    WHERE NOT EXISTS (
+        SELECT 1 FROM management_schema.department d
+        WHERE d.school_id = b.school_id AND d.branch_id = b.branch_id AND d.role_department_name = tpl.role_department_name
+    );
+
+    UPDATE ms
+    SET ms.role_department_id = d.role_department_id,
+        ms.department = d.role_department_name
+    FROM management_schema.management_staff ms
+    INNER JOIN management_schema.department d
+        ON d.school_id = ms.school_id
+       AND ((ms.branch_id IS NULL AND d.branch_id IS NULL) OR (ms.branch_id = d.branch_id))
+       AND d.role_department_name = CASE
+           WHEN ms.branch_id IS NULL AND ms.role_name = N'SUPER_ADMIN' THEN N'Information Technology'
+           WHEN ms.role_name IN (N'SUPER_ADMIN', N'IT_ADMIN') THEN N'Information Technology'
+           WHEN ms.role_name IN (N'PRINCIPAL', N'VICE_PRINCIPAL', N'BRANCH_HEAD', N'ACADEMIC_COORDINATOR', N'EXAM_CONTROLLER', N'CHAIRMAN', N'DIRECTOR', N'TRUSTEE', N'SPORTS_OFFICER') THEN N'Academic Administration'
+           WHEN ms.role_name = N'TRANSPORT_MANAGER' THEN N'Transportation'
+           WHEN ms.role_name = N'FINANCE_OFFICER' THEN N'Finance & Accounts'
+           WHEN ms.role_name = N'LIBRARIAN' THEN N'Library Services'
+           ELSE N'General Administration'
+       END
+    WHERE ms.role_department_id IS NULL;
+END;
+GO
+
+IF OBJECT_ID(N'management_schema.management_staff', N'U') IS NOT NULL
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM sys.columns
+        WHERE object_id = OBJECT_ID(N'management_schema.management_staff')
+          AND name = N'role_department_id'
+          AND is_nullable = 1
+    )
+       AND NOT EXISTS (SELECT 1 FROM management_schema.management_staff WHERE role_department_id IS NULL)
+    BEGIN
+        ALTER TABLE management_schema.management_staff
+            ALTER COLUMN role_department_id BIGINT NOT NULL;
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.foreign_keys
+        WHERE name = N'FK_management_staff_role_department'
+          AND parent_object_id = OBJECT_ID(N'management_schema.management_staff')
+    )
+    BEGIN
+        ALTER TABLE management_schema.management_staff
+            ADD CONSTRAINT FK_management_staff_role_department
+            FOREIGN KEY (role_department_id) REFERENCES management_schema.department (role_department_id);
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.foreign_keys
+        WHERE name = N'FK_management_staff_role_department_scope'
+          AND parent_object_id = OBJECT_ID(N'management_schema.management_staff')
+    )
+    BEGIN
+        ALTER TABLE management_schema.management_staff
+            ADD CONSTRAINT FK_management_staff_role_department_scope
+            FOREIGN KEY (school_id, role_department_id) REFERENCES management_schema.department (school_id, role_department_id);
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.foreign_keys
+        WHERE name = N'FK_management_staff_role_department_branch_scope'
+          AND parent_object_id = OBJECT_ID(N'management_schema.management_staff')
+    )
+    BEGIN
+        ALTER TABLE management_schema.management_staff
+            ADD CONSTRAINT FK_management_staff_role_department_branch_scope
+            FOREIGN KEY (school_id, branch_id, role_department_id) REFERENCES management_schema.department (school_id, branch_id, role_department_id);
+    END;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_management_staff_role_department_active'
+      AND object_id = OBJECT_ID(N'management_schema.management_staff')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_management_staff_role_department_active
+        ON management_schema.management_staff (school_id, branch_id, role_department_id, is_active)
+        INCLUDE (management_staff_id, role_name, employee_code, first_name, last_name);
 END;
 GO
 
@@ -753,6 +1215,7 @@ BEGIN
         branch_id          BIGINT          NOT NULL,
         subject_id         BIGINT          NULL,
         subject_department_id BIGINT       NULL,
+        role_department_id BIGINT          NOT NULL,
         designation        VARCHAR(100)    NOT NULL,
         employee_code      NVARCHAR(50)    NOT NULL,
         first_name         NVARCHAR(100)   NOT NULL,
@@ -775,7 +1238,9 @@ BEGIN
         CONSTRAINT FK_teacher_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
         CONSTRAINT FK_teacher_branch_scope FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id),
         CONSTRAINT FK_teacher_subject FOREIGN KEY (subject_id) REFERENCES management_schema.subject (subject_id),
-        CONSTRAINT FK_teacher_subject_department FOREIGN KEY (subject_department_id) REFERENCES management_schema.subject_department (department_id),
+        CONSTRAINT FK_teacher_subject_department FOREIGN KEY (subject_department_id) REFERENCES management_schema.subject_department (subject_department_id),
+        CONSTRAINT FK_teacher_role_department FOREIGN KEY (role_department_id) REFERENCES management_schema.department (role_department_id),
+        CONSTRAINT FK_teacher_role_department_branch_scope FOREIGN KEY (school_id, branch_id, role_department_id) REFERENCES management_schema.department (school_id, branch_id, role_department_id),
         CONSTRAINT FK_teacher_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id),
         CONSTRAINT FK_teacher_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)
     );
@@ -789,6 +1254,94 @@ IF NOT EXISTS (
 BEGIN
     CREATE NONCLUSTERED INDEX IX_teacher_school_branch_active
         ON teachers_schema.teacher (school_id, branch_id, is_active);
+END;
+GO
+
+IF OBJECT_ID(N'teachers_schema.teacher', N'U') IS NOT NULL
+   AND COL_LENGTH(N'teachers_schema.teacher', N'department_id') IS NOT NULL
+   AND COL_LENGTH(N'teachers_schema.teacher', N'role_department_id') IS NULL
+BEGIN
+    EXEC sp_rename N'teachers_schema.teacher.department_id', N'role_department_id', N'COLUMN';
+END;
+GO
+
+IF COL_LENGTH(N'teachers_schema.teacher', N'role_department_id') IS NULL
+BEGIN
+    ALTER TABLE teachers_schema.teacher
+        ADD role_department_id BIGINT NULL;
+END;
+GO
+
+IF OBJECT_ID(N'teachers_schema.teacher', N'U') IS NOT NULL
+   AND OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+   AND COL_LENGTH(N'teachers_schema.teacher', N'role_department_id') IS NOT NULL
+   AND EXISTS (SELECT 1 FROM teachers_schema.teacher WHERE role_department_id IS NULL)
+BEGIN
+    INSERT INTO management_schema.department (school_id, branch_id, role_department_code, role_department_name, role)
+    SELECT DISTINCT t.school_id, t.branch_id, CONCAT(N'B', t.branch_id, N'-TCH'), N'Teaching Faculty', N'TEACHER'
+    FROM teachers_schema.teacher t
+    WHERE NOT EXISTS (
+        SELECT 1 FROM management_schema.department d
+        WHERE d.school_id = t.school_id AND d.branch_id = t.branch_id AND d.role_department_name = N'Teaching Faculty'
+    );
+
+    UPDATE t
+    SET t.role_department_id = d.role_department_id
+    FROM teachers_schema.teacher t
+    INNER JOIN management_schema.department d
+        ON d.school_id = t.school_id
+       AND d.branch_id = t.branch_id
+       AND d.role_department_name = N'Teaching Faculty'
+    WHERE t.role_department_id IS NULL;
+END;
+GO
+
+IF OBJECT_ID(N'teachers_schema.teacher', N'U') IS NOT NULL
+   AND OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM sys.columns
+        WHERE object_id = OBJECT_ID(N'teachers_schema.teacher')
+          AND name = N'role_department_id'
+          AND is_nullable = 1
+    )
+       AND NOT EXISTS (SELECT 1 FROM teachers_schema.teacher WHERE role_department_id IS NULL)
+    BEGIN
+        ALTER TABLE teachers_schema.teacher
+            ALTER COLUMN role_department_id BIGINT NOT NULL;
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.foreign_keys
+        WHERE name = N'FK_teacher_role_department'
+          AND parent_object_id = OBJECT_ID(N'teachers_schema.teacher')
+    )
+    BEGIN
+        ALTER TABLE teachers_schema.teacher
+            ADD CONSTRAINT FK_teacher_role_department
+            FOREIGN KEY (role_department_id) REFERENCES management_schema.department (role_department_id);
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.foreign_keys
+        WHERE name = N'FK_teacher_role_department_branch_scope'
+          AND parent_object_id = OBJECT_ID(N'teachers_schema.teacher')
+    )
+    BEGIN
+        ALTER TABLE teachers_schema.teacher
+            ADD CONSTRAINT FK_teacher_role_department_branch_scope
+            FOREIGN KEY (school_id, branch_id, role_department_id) REFERENCES management_schema.department (school_id, branch_id, role_department_id);
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.indexes
+        WHERE name = N'IX_teacher_role_department'
+          AND object_id = OBJECT_ID(N'teachers_schema.teacher')
+    )
+    BEGIN
+        CREATE NONCLUSTERED INDEX IX_teacher_role_department
+            ON teachers_schema.teacher (school_id, branch_id, role_department_id, is_active);
+    END;
 END;
 GO
 
@@ -808,7 +1361,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE teachers_schema.teacher
         ADD CONSTRAINT FK_teacher_subject_department
-        FOREIGN KEY (subject_department_id) REFERENCES management_schema.subject_department (department_id);
+        FOREIGN KEY (subject_department_id) REFERENCES management_schema.subject_department (subject_department_id);
 END;
 GO
 
@@ -1479,7 +2032,7 @@ BEGIN
 END;
 GO
 
--- Populate evaluated_by for existing schedules in EVALUATION / PUBLISHED_RESULTS / COMPLETED state
+-- Populate evaluated_by for existing schedules in EVALUATION / PUBLISHED_RESULTS / COMPLETED state or with exam_result rows
 IF OBJECT_ID(N'management_schema.exam_schedule', N'U') IS NOT NULL
    AND COL_LENGTH(N'management_schema.exam_schedule', N'evaluated_by') IS NOT NULL
 BEGIN
@@ -1490,96 +2043,54 @@ BEGIN
     FROM management_schema.exam_schedule es
     INNER JOIN management_schema.exam e
         ON e.exam_id = es.exam_id
-    LEFT JOIN teachers_schema.teacher_subject_assignment tsa
-        ON tsa.section_id = es.section_id
-       AND tsa.subject_id = es.subject_id
-       AND tsa.is_active = 1
+    OUTER APPLY (
+        SELECT TOP 1 tsa.teacher_id
+        FROM teachers_schema.teacher_subject_assignment tsa
+        WHERE tsa.school_id = es.school_id
+          AND tsa.branch_id = es.branch_id
+          AND tsa.academic_year_id = es.academic_year_id
+          AND tsa.section_id = es.section_id
+          AND tsa.subject_id = es.subject_id
+          AND tsa.is_active = 1
+        ORDER BY tsa.teacher_subject_assignment_id DESC
+    ) tsa
     WHERE es.evaluated_by IS NULL
       AND (
           es.status = N'COMPLETED'
           OR e.current_stage IN (N'EVALUATION', N'PUBLISHED_RESULTS')
       );
+
+    -- Guarded via dynamic SQL because 017_exam.sql executes before 005_student.sql on fresh database builds
+    IF OBJECT_ID(N'student_schema.exam_result', N'U') IS NOT NULL
+    BEGIN
+        EXEC sys.sp_executesql N'
+            UPDATE es
+            SET
+                es.evaluated_by = COALESCE(tsa.teacher_id, es.teacher_id),
+                es.updated_at   = SYSUTCDATETIME()
+            FROM management_schema.exam_schedule es
+            OUTER APPLY (
+                SELECT TOP 1 tsa.teacher_id
+                FROM teachers_schema.teacher_subject_assignment tsa
+                WHERE tsa.school_id = es.school_id
+                  AND tsa.branch_id = es.branch_id
+                  AND tsa.academic_year_id = es.academic_year_id
+                  AND tsa.section_id = es.section_id
+                  AND tsa.subject_id = es.subject_id
+                  AND tsa.is_active = 1
+                ORDER BY tsa.teacher_subject_assignment_id DESC
+            ) tsa
+            WHERE es.evaluated_by IS NULL
+              AND EXISTS (
+                  SELECT 1
+                  FROM student_schema.exam_result er
+                  WHERE er.exam_schedule_id = es.exam_schedule_id
+                    AND er.is_active = 1
+              );';
+    END;
 END;
 GO
 
-/* -------------------------------------------------------------------------- */
-/* Diagnostic View: management_schema.vw_exam_stage_details                   */
-/* -------------------------------------------------------------------------- */
-
-IF OBJECT_ID(N'management_schema.vw_exam_stage_details', N'V') IS NOT NULL
-BEGIN
-    DROP VIEW management_schema.vw_exam_stage_details;
-END;
-GO
-
-CREATE VIEW management_schema.vw_exam_stage_details
-AS
-SELECT
-    e.exam_id,
-    e.school_id,
-    e.branch_id,
-    e.academic_year_id,
-    e.class_id,
-    sc.class_name,
-    e.section_id,
-    sec.section_name,
-    e.exam_name,
-    e.exam_category,
-    e.start_date,
-    e.end_date,
-    e.status,
-    e.current_stage,
-    e.stage_updated_at,
-    ISNULL(sched.scheduled_papers_count, 0) AS scheduled_papers_count,
-    ISNULL(res.results_recorded_count, 0)   AS results_recorded_count,
-    ISNULL(res.results_published_count, 0)  AS results_published_count,
-    CASE
-        WHEN ISNULL(res.results_published_count, 0) > 0 AND e.status = N'COMPLETED'
-            THEN N'PUBLISHED_RESULTS'
-        WHEN ISNULL(res.results_recorded_count, 0) > 0 OR CAST(SYSUTCDATETIME() AS DATE) >= e.start_date
-            THEN N'EVALUATION'
-        WHEN ISNULL(sched.scheduled_papers_count, 0) > 0
-            THEN N'SCHEDULE_AND_ANNOUNCE'
-        ELSE N'CREATE_AND_CONFIGURE'
-    END AS computed_stage,
-    CASE
-        WHEN e.current_stage = CASE
-            WHEN ISNULL(res.results_published_count, 0) > 0 AND e.status = N'COMPLETED'
-                THEN N'PUBLISHED_RESULTS'
-            WHEN ISNULL(res.results_recorded_count, 0) > 0 OR CAST(SYSUTCDATETIME() AS DATE) >= e.start_date
-                THEN N'EVALUATION'
-            WHEN ISNULL(sched.scheduled_papers_count, 0) > 0
-                THEN N'SCHEDULE_AND_ANNOUNCE'
-            ELSE N'CREATE_AND_CONFIGURE'
-        END THEN CAST(1 AS BIT)
-        ELSE CAST(0 AS BIT)
-    END AS is_stage_synchronized,
-    e.is_active
-FROM management_schema.exam e
-INNER JOIN management_schema.school_class sc
-    ON sc.class_id = e.class_id
-INNER JOIN management_schema.section sec
-    ON sec.section_id = e.section_id
-LEFT JOIN (
-    SELECT exam_id, COUNT(1) AS scheduled_papers_count
-    FROM management_schema.exam_schedule
-    WHERE is_active = 1
-    GROUP BY exam_id
-) sched
-    ON sched.exam_id = e.exam_id
-LEFT JOIN (
-    SELECT
-        es.exam_id,
-        COUNT(er.exam_result_id) AS results_recorded_count,
-        SUM(CASE WHEN er.published_at IS NOT NULL THEN 1 ELSE 0 END) AS results_published_count
-    FROM management_schema.exam_schedule es
-    INNER JOIN student_schema.exam_result er
-        ON er.exam_schedule_id = es.exam_schedule_id
-    WHERE es.is_active = 1 AND er.is_active = 1
-    GROUP BY es.exam_id
-) res
-    ON res.exam_id = e.exam_id;
-GO
 
 
 
@@ -1616,6 +2127,7 @@ BEGIN
         user_id                BIGINT          NULL,
         school_id              BIGINT          NOT NULL,
         branch_id              BIGINT          NOT NULL,
+        role_department_id     BIGINT          NOT NULL,
         academic_year_id       BIGINT          NOT NULL,
         class_id               BIGINT          NOT NULL,
         section_id             BIGINT          NOT NULL,
@@ -1658,6 +2170,8 @@ BEGIN
         CONSTRAINT FK_student_user FOREIGN KEY (user_id) REFERENCES security_schema.users (user_id),
         CONSTRAINT FK_student_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
         CONSTRAINT FK_student_branch_scope FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id),
+        CONSTRAINT FK_student_role_department FOREIGN KEY (role_department_id) REFERENCES management_schema.department (role_department_id),
+        CONSTRAINT FK_student_role_department_branch_scope FOREIGN KEY (school_id, branch_id, role_department_id) REFERENCES management_schema.department (school_id, branch_id, role_department_id),
         CONSTRAINT FK_student_academic_year_scope FOREIGN KEY (school_id, academic_year_id) REFERENCES management_schema.academic_year (school_id, academic_year_id),
         CONSTRAINT FK_student_class_scope FOREIGN KEY (school_id, class_id) REFERENCES management_schema.school_class (school_id, class_id),
         CONSTRAINT FK_student_section_scope FOREIGN KEY (class_id, section_id) REFERENCES management_schema.section (class_id, section_id),
@@ -1665,6 +2179,95 @@ BEGIN
         CONSTRAINT FK_student_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id),
         CONSTRAINT CK_student_identification_marks_json CHECK (identification_marks IS NULL OR ISJSON(identification_marks) = 1)
     );
+END;
+GO
+
+IF OBJECT_ID(N'student_schema.student', N'U') IS NOT NULL
+   AND COL_LENGTH(N'student_schema.student', N'department_id') IS NOT NULL
+   AND COL_LENGTH(N'student_schema.student', N'role_department_id') IS NULL
+BEGIN
+    EXEC sp_rename N'student_schema.student.department_id', N'role_department_id', N'COLUMN';
+END;
+GO
+
+IF OBJECT_ID(N'student_schema.student', N'U') IS NOT NULL
+   AND COL_LENGTH(N'student_schema.student', N'role_department_id') IS NULL
+BEGIN
+    ALTER TABLE student_schema.student
+        ADD role_department_id BIGINT NULL;
+END;
+GO
+
+IF OBJECT_ID(N'student_schema.student', N'U') IS NOT NULL
+   AND OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+   AND COL_LENGTH(N'student_schema.student', N'role_department_id') IS NOT NULL
+   AND EXISTS (SELECT 1 FROM student_schema.student WHERE role_department_id IS NULL)
+BEGIN
+    INSERT INTO management_schema.department (school_id, branch_id, role_department_code, role_department_name, role)
+    SELECT DISTINCT st.school_id, st.branch_id, CONCAT(N'B', st.branch_id, N'-STU'), N'Student Affairs', N'STUDENT'
+    FROM student_schema.student st
+    WHERE NOT EXISTS (
+        SELECT 1 FROM management_schema.department d
+        WHERE d.school_id = st.school_id AND d.branch_id = st.branch_id AND d.role_department_name = N'Student Affairs'
+    );
+
+    UPDATE st
+    SET st.role_department_id = d.role_department_id
+    FROM student_schema.student st
+    INNER JOIN management_schema.department d
+        ON d.school_id = st.school_id
+       AND d.branch_id = st.branch_id
+       AND d.role_department_name = N'Student Affairs'
+    WHERE st.role_department_id IS NULL;
+END;
+GO
+
+IF OBJECT_ID(N'student_schema.student', N'U') IS NOT NULL
+   AND OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM sys.columns
+        WHERE object_id = OBJECT_ID(N'student_schema.student')
+          AND name = N'role_department_id'
+          AND is_nullable = 1
+    )
+       AND NOT EXISTS (SELECT 1 FROM student_schema.student WHERE role_department_id IS NULL)
+    BEGIN
+        ALTER TABLE student_schema.student
+            ALTER COLUMN role_department_id BIGINT NOT NULL;
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.foreign_keys
+        WHERE name = N'FK_student_role_department'
+          AND parent_object_id = OBJECT_ID(N'student_schema.student')
+    )
+    BEGIN
+        ALTER TABLE student_schema.student
+            ADD CONSTRAINT FK_student_role_department
+            FOREIGN KEY (role_department_id) REFERENCES management_schema.department (role_department_id);
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.foreign_keys
+        WHERE name = N'FK_student_role_department_branch_scope'
+          AND parent_object_id = OBJECT_ID(N'student_schema.student')
+    )
+    BEGIN
+        ALTER TABLE student_schema.student
+            ADD CONSTRAINT FK_student_role_department_branch_scope
+            FOREIGN KEY (school_id, branch_id, role_department_id) REFERENCES management_schema.department (school_id, branch_id, role_department_id);
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.indexes
+        WHERE name = N'IX_student_role_department'
+          AND object_id = OBJECT_ID(N'student_schema.student')
+    )
+    BEGIN
+        CREATE NONCLUSTERED INDEX IX_student_role_department
+            ON student_schema.student (school_id, branch_id, role_department_id, is_active);
+    END;
 END;
 GO
 
@@ -4421,6 +5024,19 @@ BEGIN
 END;
 GO
 
+IF OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+   AND NOT EXISTS (
+       SELECT 1 FROM sys.indexes
+       WHERE name = N'UQ_department_branch_scope'
+         AND object_id = OBJECT_ID(N'management_schema.department')
+   )
+   AND COL_LENGTH(N'management_schema.department', N'role_department_id') IS NOT NULL
+BEGIN
+    CREATE UNIQUE NONCLUSTERED INDEX UQ_department_branch_scope
+        ON management_schema.department (school_id, branch_id, role_department_id);
+END;
+GO
+
 -- Ensure parent candidate key exists on student_schema.student (school_id, branch_id, student_id)
 IF OBJECT_ID(N'student_schema.student', N'U') IS NOT NULL
    AND EXISTS (
@@ -4804,6 +5420,8 @@ CREATE TABLE [transport_schema].[staff](
 
 	[branch_id] [bigint] NOT NULL,
 
+	[role_department_id] [bigint] NOT NULL,
+
 	[user_id] [bigint] NULL,
 
 	[staff_name] [nvarchar](150) NOT NULL,
@@ -5094,6 +5712,56 @@ IF OBJECT_ID(N'[transport_schema].[staff]', N'U') IS NOT NULL
 BEGIN
     ALTER TABLE [transport_schema].[staff]
         ADD [experience] [int] NOT NULL CONSTRAINT [DF_transport_staff_experience] DEFAULT ((0)) WITH VALUES;
+END
+GO
+IF OBJECT_ID(N'[transport_schema].[staff]', N'U') IS NOT NULL
+   AND COL_LENGTH(N'transport_schema.staff', N'department_id') IS NOT NULL
+   AND COL_LENGTH(N'transport_schema.staff', N'role_department_id') IS NULL
+BEGIN
+    EXEC sp_rename N'transport_schema.staff.department_id', N'role_department_id', N'COLUMN';
+END
+GO
+IF OBJECT_ID(N'[transport_schema].[staff]', N'U') IS NOT NULL
+   AND COL_LENGTH(N'transport_schema.staff', N'role_department_id') IS NULL
+BEGIN
+    ALTER TABLE [transport_schema].[staff]
+        ADD [role_department_id] [bigint] NULL;
+END
+GO
+IF OBJECT_ID(N'[transport_schema].[staff]', N'U') IS NOT NULL
+   AND OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+   AND COL_LENGTH(N'transport_schema.staff', N'role_department_id') IS NOT NULL
+   AND EXISTS (SELECT 1 FROM [transport_schema].[staff] WHERE [role_department_id] IS NULL)
+BEGIN
+    INSERT INTO [management_schema].[department] ([school_id], [branch_id], [role_department_code], [role_department_name], [role])
+    SELECT DISTINCT ts.[school_id], ts.[branch_id], CONCAT(N'B', ts.[branch_id], N'-TRN'), N'Transportation', N'TRANSPORT'
+    FROM [transport_schema].[staff] ts
+    WHERE NOT EXISTS (
+        SELECT 1 FROM [management_schema].[department] d
+        WHERE d.[school_id] = ts.[school_id] AND d.[branch_id] = ts.[branch_id] AND d.[role_department_name] = N'Transportation'
+    );
+
+    UPDATE ts
+    SET ts.[role_department_id] = d.[role_department_id]
+    FROM [transport_schema].[staff] ts
+    INNER JOIN [management_schema].[department] d
+        ON d.[school_id] = ts.[school_id]
+       AND d.[branch_id] = ts.[branch_id]
+       AND d.[role_department_name] = N'Transportation'
+    WHERE ts.[role_department_id] IS NULL;
+END
+GO
+IF OBJECT_ID(N'[transport_schema].[staff]', N'U') IS NOT NULL
+   AND EXISTS (
+       SELECT 1 FROM sys.columns
+       WHERE object_id = OBJECT_ID(N'transport_schema.staff')
+         AND name = N'role_department_id'
+         AND is_nullable = 1
+   )
+   AND NOT EXISTS (SELECT 1 FROM [transport_schema].[staff] WHERE [role_department_id] IS NULL)
+BEGIN
+    ALTER TABLE [transport_schema].[staff]
+        ALTER COLUMN [role_department_id] [bigint] NOT NULL;
 END
 GO
 /****** Object:  Table [transport_schema].[vehicle_route]    Script Date: 23-09-2026 04:07:00 ******/
@@ -6009,6 +6677,40 @@ GO
 IF EXISTS (SELECT 1 FROM sys.objects WHERE name = N'FK_transport_staff_branch_scope')
 BEGIN
     ALTER TABLE [transport_schema].[staff] CHECK CONSTRAINT [FK_transport_staff_branch_scope]
+END
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_transport_staff_role_department')
+   AND OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.department', N'role_department_id') IS NOT NULL
+BEGIN
+    ALTER TABLE [transport_schema].[staff]  WITH CHECK ADD  CONSTRAINT [FK_transport_staff_role_department] FOREIGN KEY([role_department_id])
+
+REFERENCES [management_schema].[department] ([role_department_id])
+END
+GO
+IF EXISTS (SELECT 1 FROM sys.objects WHERE name = N'FK_transport_staff_role_department')
+BEGIN
+    ALTER TABLE [transport_schema].[staff] CHECK CONSTRAINT [FK_transport_staff_role_department]
+END
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_transport_staff_role_department_branch_scope')
+   AND OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.department', N'role_department_id') IS NOT NULL
+BEGIN
+    ALTER TABLE [transport_schema].[staff]  WITH CHECK ADD  CONSTRAINT [FK_transport_staff_role_department_branch_scope] FOREIGN KEY([school_id], [branch_id], [role_department_id])
+
+REFERENCES [management_schema].[department] ([school_id], [branch_id], [role_department_id])
+END
+GO
+IF EXISTS (SELECT 1 FROM sys.objects WHERE name = N'FK_transport_staff_role_department_branch_scope')
+BEGIN
+    ALTER TABLE [transport_schema].[staff] CHECK CONSTRAINT [FK_transport_staff_role_department_branch_scope]
+END
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_transport_staff_role_department' AND object_id = OBJECT_ID(N'transport_schema.staff'))
+BEGIN
+    CREATE NONCLUSTERED INDEX [IX_transport_staff_role_department]
+        ON [transport_schema].[staff] ([school_id], [branch_id], [role_department_id], [is_active])
 END
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_transport_staff_created_by')
@@ -10186,13 +10888,14 @@ END;
 GO
 
 -- -----------------------------------------------------------------------------
--- 5. COLUMN: finance_schema.fee_payment_transaction.status
+-- 5. COLUMN: finance_schema.fee_payment_transaction.status (aligned with 016_finance.sql)
 -- -----------------------------------------------------------------------------
-IF COL_LENGTH(N'finance_schema.fee_payment_transaction', N'status') IS NULL
+IF OBJECT_ID(N'finance_schema.fee_payment_transaction', N'U') IS NOT NULL
+   AND COL_LENGTH(N'finance_schema.fee_payment_transaction', N'status') IS NULL
 BEGIN
     PRINT N'Adding column status to finance_schema.fee_payment_transaction...';
     ALTER TABLE finance_schema.fee_payment_transaction
-        ADD [status] VARCHAR(50) NULL CONSTRAINT DF_fee_payment_transaction_status DEFAULT ('PENDING');
+        ADD [status] NVARCHAR(20) NOT NULL CONSTRAINT DF_fee_payment_transaction_status DEFAULT (N'SUCCESS') WITH VALUES;
 END;
 GO
 

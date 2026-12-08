@@ -78,6 +78,19 @@ BEGIN
 END;
 GO
 
+IF OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+   AND NOT EXISTS (
+       SELECT 1 FROM sys.indexes
+       WHERE name = N'UQ_department_branch_scope'
+         AND object_id = OBJECT_ID(N'management_schema.department')
+   )
+   AND COL_LENGTH(N'management_schema.department', N'role_department_id') IS NOT NULL
+BEGIN
+    CREATE UNIQUE NONCLUSTERED INDEX UQ_department_branch_scope
+        ON management_schema.department (school_id, branch_id, role_department_id);
+END;
+GO
+
 -- Ensure parent candidate key exists on student_schema.student (school_id, branch_id, student_id)
 IF OBJECT_ID(N'student_schema.student', N'U') IS NOT NULL
    AND EXISTS (
@@ -461,6 +474,8 @@ CREATE TABLE [transport_schema].[staff](
 
 	[branch_id] [bigint] NOT NULL,
 
+	[role_department_id] [bigint] NOT NULL,
+
 	[user_id] [bigint] NULL,
 
 	[staff_name] [nvarchar](150) NOT NULL,
@@ -751,6 +766,56 @@ IF OBJECT_ID(N'[transport_schema].[staff]', N'U') IS NOT NULL
 BEGIN
     ALTER TABLE [transport_schema].[staff]
         ADD [experience] [int] NOT NULL CONSTRAINT [DF_transport_staff_experience] DEFAULT ((0)) WITH VALUES;
+END
+GO
+IF OBJECT_ID(N'[transport_schema].[staff]', N'U') IS NOT NULL
+   AND COL_LENGTH(N'transport_schema.staff', N'department_id') IS NOT NULL
+   AND COL_LENGTH(N'transport_schema.staff', N'role_department_id') IS NULL
+BEGIN
+    EXEC sp_rename N'transport_schema.staff.department_id', N'role_department_id', N'COLUMN';
+END
+GO
+IF OBJECT_ID(N'[transport_schema].[staff]', N'U') IS NOT NULL
+   AND COL_LENGTH(N'transport_schema.staff', N'role_department_id') IS NULL
+BEGIN
+    ALTER TABLE [transport_schema].[staff]
+        ADD [role_department_id] [bigint] NULL;
+END
+GO
+IF OBJECT_ID(N'[transport_schema].[staff]', N'U') IS NOT NULL
+   AND OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+   AND COL_LENGTH(N'transport_schema.staff', N'role_department_id') IS NOT NULL
+   AND EXISTS (SELECT 1 FROM [transport_schema].[staff] WHERE [role_department_id] IS NULL)
+BEGIN
+    INSERT INTO [management_schema].[department] ([school_id], [branch_id], [role_department_code], [role_department_name], [role])
+    SELECT DISTINCT ts.[school_id], ts.[branch_id], CONCAT(N'B', ts.[branch_id], N'-TRN'), N'Transportation', N'TRANSPORT'
+    FROM [transport_schema].[staff] ts
+    WHERE NOT EXISTS (
+        SELECT 1 FROM [management_schema].[department] d
+        WHERE d.[school_id] = ts.[school_id] AND d.[branch_id] = ts.[branch_id] AND d.[role_department_name] = N'Transportation'
+    );
+
+    UPDATE ts
+    SET ts.[role_department_id] = d.[role_department_id]
+    FROM [transport_schema].[staff] ts
+    INNER JOIN [management_schema].[department] d
+        ON d.[school_id] = ts.[school_id]
+       AND d.[branch_id] = ts.[branch_id]
+       AND d.[role_department_name] = N'Transportation'
+    WHERE ts.[role_department_id] IS NULL;
+END
+GO
+IF OBJECT_ID(N'[transport_schema].[staff]', N'U') IS NOT NULL
+   AND EXISTS (
+       SELECT 1 FROM sys.columns
+       WHERE object_id = OBJECT_ID(N'transport_schema.staff')
+         AND name = N'role_department_id'
+         AND is_nullable = 1
+   )
+   AND NOT EXISTS (SELECT 1 FROM [transport_schema].[staff] WHERE [role_department_id] IS NULL)
+BEGIN
+    ALTER TABLE [transport_schema].[staff]
+        ALTER COLUMN [role_department_id] [bigint] NOT NULL;
 END
 GO
 /****** Object:  Table [transport_schema].[vehicle_route]    Script Date: 23-09-2026 04:07:00 ******/
@@ -1666,6 +1731,40 @@ GO
 IF EXISTS (SELECT 1 FROM sys.objects WHERE name = N'FK_transport_staff_branch_scope')
 BEGIN
     ALTER TABLE [transport_schema].[staff] CHECK CONSTRAINT [FK_transport_staff_branch_scope]
+END
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_transport_staff_role_department')
+   AND OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.department', N'role_department_id') IS NOT NULL
+BEGIN
+    ALTER TABLE [transport_schema].[staff]  WITH CHECK ADD  CONSTRAINT [FK_transport_staff_role_department] FOREIGN KEY([role_department_id])
+
+REFERENCES [management_schema].[department] ([role_department_id])
+END
+GO
+IF EXISTS (SELECT 1 FROM sys.objects WHERE name = N'FK_transport_staff_role_department')
+BEGIN
+    ALTER TABLE [transport_schema].[staff] CHECK CONSTRAINT [FK_transport_staff_role_department]
+END
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_transport_staff_role_department_branch_scope')
+   AND OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+   AND COL_LENGTH(N'management_schema.department', N'role_department_id') IS NOT NULL
+BEGIN
+    ALTER TABLE [transport_schema].[staff]  WITH CHECK ADD  CONSTRAINT [FK_transport_staff_role_department_branch_scope] FOREIGN KEY([school_id], [branch_id], [role_department_id])
+
+REFERENCES [management_schema].[department] ([school_id], [branch_id], [role_department_id])
+END
+GO
+IF EXISTS (SELECT 1 FROM sys.objects WHERE name = N'FK_transport_staff_role_department_branch_scope')
+BEGIN
+    ALTER TABLE [transport_schema].[staff] CHECK CONSTRAINT [FK_transport_staff_role_department_branch_scope]
+END
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_transport_staff_role_department' AND object_id = OBJECT_ID(N'transport_schema.staff'))
+BEGIN
+    CREATE NONCLUSTERED INDEX [IX_transport_staff_role_department]
+        ON [transport_schema].[staff] ([school_id], [branch_id], [role_department_id], [is_active])
 END
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_transport_staff_created_by')

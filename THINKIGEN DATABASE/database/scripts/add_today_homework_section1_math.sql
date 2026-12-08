@@ -45,7 +45,7 @@ BEGIN TRY
     /* -------------------------------------------------------------------------- */
     /* 2. DATE DEFINITION (TODAY''S DATE)                                         */
     /* -------------------------------------------------------------------------- */
-    DECLARE @Today DATE = CAST(GETDATE() AS DATE);
+    DECLARE @Today DATE = CAST(DATEADD(MINUTE, 330, SYSUTCDATETIME()) AS DATE);
 
     -- Assigned today at 09:00:00 UTC
     DECLARE @AssignedAt  DATETIME2(0) = DATEADD(HOUR, 9, CAST(@Today AS DATETIME2(0)));

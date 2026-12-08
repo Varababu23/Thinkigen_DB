@@ -67,6 +67,7 @@ class ManagementStaffBase(BaseModel):
 
     school_id: int = Field(..., ge=1, description="Associated school ID")
     branch_id: Optional[int] = Field(None, ge=1, description="Associated campus branch ID (NULL for trust-wide executive roles)")
+    role_department_id: Optional[int] = Field(None, ge=1, description="Normalized role department master ID (management_schema.department)")
     role_name: ManagementRole = Field(..., description="Institutional management role code")
     employee_code: str = Field(..., min_length=1, max_length=50, description="Unique employee code (e.g. 'MGT-2026-001')")
     first_name: str = Field(..., min_length=1, max_length=100, description="First name")
@@ -140,6 +141,7 @@ class ManagementStaffUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     branch_id: Optional[int] = Field(None, ge=1, description="Associated campus branch ID")
+    role_department_id: Optional[int] = Field(None, ge=1, description="Updated normalized role department master ID")
     role_name: Optional[ManagementRole] = Field(None, description="Institutional management role code")
     first_name: Optional[str] = Field(None, min_length=1, max_length=100, description="First name")
     middle_name: Optional[str] = Field(None, max_length=100, description="Middle name")

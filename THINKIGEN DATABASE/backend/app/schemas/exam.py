@@ -116,7 +116,7 @@ class ExamResponse(ExamBase):
 
 class ExamStageDetailsView(BaseModel):
     """
-    UI model corresponding to management_schema.vw_exam_stage_details.
+    UI summary model for exam stage details and counts.
     """
     model_config = ConfigDict(from_attributes=True, extra="ignore")
 

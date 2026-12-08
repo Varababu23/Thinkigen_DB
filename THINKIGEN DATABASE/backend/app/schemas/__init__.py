@@ -110,6 +110,23 @@ from .announcement import (
     AnnouncementResponse,
     AnnouncementEventFeedItem,
 )
+from .department import (
+    DepartmentBase,
+    DepartmentCreate,
+    DepartmentUpdate,
+    DepartmentResponse,
+)
+from .class_subject_syllabus import (
+    SyllabusUploadStatus,
+    SyllabusFileMetadata,
+    SyllabusStorageMetadata,
+    SyllabusTopicSchema,
+    SyllabusChapterSchema,
+    ClassSubjectSyllabusBase,
+    ClassSubjectSyllabusCreate,
+    ClassSubjectSyllabusUpdate,
+    ClassSubjectSyllabusResponse,
+)
 from .management_staff import (
     ManagementRole,
     ManagementStaffStatus,
@@ -214,6 +231,19 @@ __all__ = [
     "AnnouncementUpdate",
     "AnnouncementResponse",
     "AnnouncementEventFeedItem",
+    "DepartmentBase",
+    "DepartmentCreate",
+    "DepartmentUpdate",
+    "DepartmentResponse",
+    "SyllabusUploadStatus",
+    "SyllabusFileMetadata",
+    "SyllabusStorageMetadata",
+    "SyllabusTopicSchema",
+    "SyllabusChapterSchema",
+    "ClassSubjectSyllabusBase",
+    "ClassSubjectSyllabusCreate",
+    "ClassSubjectSyllabusUpdate",
+    "ClassSubjectSyllabusResponse",
     "ManagementRole",
     "ManagementStaffStatus",
     "ManagementStaffBase",

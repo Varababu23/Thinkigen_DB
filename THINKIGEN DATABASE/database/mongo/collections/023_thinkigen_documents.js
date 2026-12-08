@@ -20,8 +20,6 @@ var validator = {
                     "tenant",
                     "owner",
                     "classification",
-                    "file",
-                    "storage",
                     "security",
                     "lifecycle",
                     "uploaded_by",
@@ -49,11 +47,20 @@ var validator = {
                         maxLength: 128
                     },
                     // ============================================================
+                    // MONGODB FIELD: document_no
+                    // PURPOSE: Optional Admin/Certificate/Reference document number.
+                    // DATA TYPE: String | NULLABLE | EXAMPLE: "DOC-STU-2026-0001"
+                    // ============================================================
+                    document_no: {
+                        bsonType: ["string", "null"],
+                        maxLength: 128
+                    },
+                    // ============================================================
                     // THINKIGEN SCOPE: All document-owning tabs
                     // MONGODB FIELD: tenant
                     // PURPOSE: Identifies the school and optional branch/academic-year scope.
                     // DATA TYPE: Object | REQUIRED | OWNER: SQL Server is authoritative.
-                    // Tenant IDs use BSON Int32 values; FastAPI enforces isolation.
+                    // Tenant IDs accept BSON Int32 or Int64 (SQL BIGINT); FastAPI enforces isolation.
                     // ============================================================
                     tenant: {
                         bsonType: "object",
@@ -62,13 +69,13 @@ var validator = {
                         properties: {
                             // SQL ENTITY: school | SQL COLUMN: school_id
                             // PURPOSE: Required school owner of the metadata record.
-                            school_id: { bsonType: "int", minimum: 1 },
+                            school_id: { bsonType: ["int", "long"], minimum: 1 },
                             // SQL ENTITY: branch | SQL COLUMN: branch_id | NULLABLE: Yes
                             // PURPOSE: Optional branch scope; null means school-level scope.
-                            branch_id: { bsonType: ["int", "null"], minimum: 1 },
+                            branch_id: { bsonType: ["int", "long", "null"], minimum: 1 },
                             // SQL ENTITY: academic year | SQL COLUMN: academic_year_id | NULLABLE: Yes
                             // PURPOSE: Optional academic-year scope for year-independent documents.
-                            academic_year_id: { bsonType: ["int", "null"], minimum: 1 }
+                            academic_year_id: { bsonType: ["int", "long", "null"], minimum: 1 }
                         }
                     },
                     // ============================================================
@@ -77,12 +84,17 @@ var validator = {
                     // PURPOSE: Optional context for student-owned academic documents.
                     // ============================================================
                     academic_scope: {
-                        bsonType: "object",
-                        additionalProperties: false,
-                        properties: {
-                            class_id: { bsonType: "int", minimum: 1 },
-                            section_id: { bsonType: "int", minimum: 1 }
-                        }
+                        oneOf: [
+                            { bsonType: "null" },
+                            {
+                                bsonType: "object",
+                                additionalProperties: false,
+                                properties: {
+                                    class_id: { bsonType: ["int", "long", "null"], minimum: 1 },
+                                    section_id: { bsonType: ["int", "long", "null"], minimum: 1 }
+                                }
+                            }
+                        ]
                     },
                     // ============================================================
                     // THINKIGEN TAB: Student, Announcements, Assignments, Homework,
@@ -275,13 +287,29 @@ var validator = {
                         }
                     },
                     // ============================================================
+                    // THINKIGEN TAB: Admin / Student Documents
+                    // MONGODB FIELD: details
+                    // PURPOSE: Optional module/admin-specific metadata payload or summary text
+                    //          (e.g., verification info, remarks, issue/expiry metadata).
+                    // ============================================================
+                    details: {
+                        oneOf: [
+                            { bsonType: "null" },
+                            { bsonType: "string", maxLength: 5000 },
+                            {
+                                bsonType: "object",
+                                additionalProperties: true
+                            }
+                        ]
+                    },
+                    // ============================================================
                     // STORAGE OWNER: AWS S3
                     // MONGODB FIELD: storage
                     // PURPOSE: Stable physical reference; no binary, permanent URL, presigned URL, or credential.
                     // ============================================================
                     storage: {
                         bsonType: "object",
-                        required: ["provider", "object_key"],
+                        required: ["provider", "bucket", "object_key"],
                         additionalProperties: false,
                         properties: {
                             // ALLOWED: AWS_S3 | REQUIRED
@@ -303,11 +331,120 @@ var validator = {
                             },
                             // PURPOSE: Optional provider object version identifier.
                             version_id: {
-                                bsonType: "string",
+                                bsonType: ["string", "null"],
                                 minLength: 1,
                                 maxLength: 512
                             }
                         }
+                    },
+                    // ============================================================
+                    // THINKIGEN TAB: Student Documents Only (Softcopy & Hardcopy)
+                    // MONGODB FIELD: copies
+                    // PURPOSE: Tracks independent digital softcopy (AWS S3) and physical
+                    //          hardcopy submission status strictly for owner.entity_type === "STUDENT".
+                    // ============================================================
+                    copies: {
+                        bsonType: "object",
+                        required: ["softcopy", "hardcopy"],
+                        additionalProperties: false,
+                        properties: {
+                            softcopy: {
+                                oneOf: [
+                                    { bsonType: "null" },
+                                    {
+                                        bsonType: "object",
+                                        required: ["status", "file", "storage"],
+                                        additionalProperties: false,
+                                        properties: {
+                                            status: {
+                                                bsonType: "string",
+                                                enum: ["AVAILABLE", "MISSING", "PROCESSING", "FAILED"]
+                                            },
+                                            file: {
+                                                bsonType: "object",
+                                                required: [
+                                                    "original_name",
+                                                    "extension",
+                                                    "mime_type",
+                                                    "size_bytes",
+                                                    "checksum_sha256"
+                                                ],
+                                                additionalProperties: false,
+                                                properties: {
+                                                    original_name: { bsonType: "string", minLength: 1, maxLength: 255 },
+                                                    extension: {
+                                                        bsonType: "string",
+                                                        pattern: "^\\.?[a-zA-Z0-9]{1,15}$"
+                                                    },
+                                                    mime_type: {
+                                                        bsonType: "string",
+                                                        pattern: "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+                                                        minLength: 3,
+                                                        maxLength: 200
+                                                    },
+                                                    size_bytes: { bsonType: ["int", "long"], minimum: 1 },
+                                                    checksum_sha256: { bsonType: "string", pattern: "^[a-fA-F0-9]{64}$" }
+                                                }
+                                            },
+                                            storage: {
+                                                bsonType: "object",
+                                                required: ["provider", "bucket", "object_key"],
+                                                additionalProperties: false,
+                                                properties: {
+                                                    provider: {
+                                                        bsonType: "string",
+                                                        enum: ["AWS_S3"]
+                                                    },
+                                                    bucket: {
+                                                        bsonType: "string",
+                                                        minLength: 1,
+                                                        maxLength: 255
+                                                    },
+                                                    object_key: {
+                                                        bsonType: "string",
+                                                        minLength: 1,
+                                                        maxLength: 2048
+                                                    },
+                                                    version_id: {
+                                                        bsonType: ["string", "null"],
+                                                        minLength: 1,
+                                                        maxLength: 512
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                ]
+                            },
+                            hardcopy: {
+                                bsonType: "object",
+                                required: ["status"],
+                                additionalProperties: false,
+                                properties: {
+                                    status: {
+                                        bsonType: "string",
+                                        enum: ["SUBMITTED", "NOT_SUBMITTED"]
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    // ============================================================
+                    // THINKIGEN TAB: Admin / Student Documents
+                    // MONGODB FIELD: previous_versions
+                    // PURPOSE: Optional history of prior uploaded versions when a document is replaced.
+                    // ============================================================
+                    previous_versions: {
+                        oneOf: [
+                            { bsonType: "null" },
+                            {
+                                bsonType: "array",
+                                items: {
+                                    bsonType: "object",
+                                    additionalProperties: true
+                                }
+                            }
+                        ]
                     },
                     // ============================================================
                     // MONGODB FIELD: security
@@ -340,8 +477,8 @@ var validator = {
                             },
                             // SQL FIELD: deletion timestamp | BSON Date UTC | NULLABLE.
                             deleted_at: { bsonType: ["date", "null"] },
-                            // SQL FIELD: deleting user BIGINT | BSON long | NULLABLE.
-                            deleted_by: { bsonType: ["int", "null"] }
+                            // SQL FIELD: deleting user BIGINT | BSON Int32/Int64 | NULLABLE.
+                            deleted_by: { bsonType: ["int", "long", "null"], minimum: 1 }
                         }
                     },
                     // ============================================================
@@ -349,10 +486,14 @@ var validator = {
                     // MONGODB FIELD: uploaded_by
                     // PURPOSE: Records the SQL user who initiated upload; no user profile is copied.
                     // ============================================================
-                    uploaded_by: { bsonType: "int", minimum: 1 },
+                    uploaded_by: { bsonType: ["int", "long"], minimum: 1 },
+                    // MONGODB FIELD: uploaded_by_name
+                    // PURPOSE: Optional denormalized display name of the uploader user/admin.
+                    // ============================================================
+                    uploaded_by_name: { bsonType: ["string", "null"], maxLength: 200 },
                     // SQL ENTITY: security_schema.users | SQL FIELD: user_id BIGINT | NULLABLE.
                     // PURPOSE: Records the user who last modified metadata.
-                    updated_by: { bsonType: ["int", "null"], minimum: 1 },
+                    updated_by: { bsonType: ["int", "long", "null"], minimum: 1 },
                     // ============================================================
                     // STORAGE OWNER: AWS S3
                     // MONGODB FIELD: preview
@@ -456,8 +597,47 @@ var validator = {
             ]
         },
         {
-            "storage.provider": "AWS_S3",
-            "storage.bucket": { $type: "string" }
+            $or: [
+                {
+                    "owner.entity_type": { $ne: "STUDENT" },
+                    "file": { $type: "object" },
+                    "storage.provider": "AWS_S3",
+                    "storage.bucket": { $type: "string" }
+                },
+                {
+                    "owner.entity_type": "STUDENT",
+                    "copies": { $type: "object" }
+                }
+            ]
+        },
+        {
+            $or: [
+                { "owner.entity_type": "STUDENT" },
+                { "copies": { $exists: false } }
+            ]
+        },
+        {
+            $or: [
+                { "owner.entity_type": { $ne: "STUDENT" } },
+                { "file": { $exists: false }, "storage": { $exists: false } }
+            ]
+        },
+        {
+            $or: [
+                { "owner.entity_type": { $ne: "STUDENT" } },
+                { "copies.softcopy.status": "AVAILABLE" },
+                { "copies.hardcopy.status": "SUBMITTED" }
+            ]
+        },
+        {
+            $or: [
+                { "owner.entity_type": { $ne: "STUDENT" } },
+                { "copies.softcopy": null },
+                {
+                    "copies.softcopy.storage.provider": "AWS_S3",
+                    "copies.softcopy.storage.bucket": { $type: "string" }
+                }
+            ]
         },
         {
             $or: [
@@ -481,7 +661,7 @@ var validator = {
                 {
                     "lifecycle.status": "DELETED",
                     "lifecycle.deleted_at": { $type: "date" },
-                    "lifecycle.deleted_by": { $type: "int" }
+                    "lifecycle.deleted_by": { $type: ["int", "long"] }
                 }
             ]
         }
@@ -534,7 +714,27 @@ if (!db.getCollectionNames().includes(COLLECTION_NAME)) {
             "storage.bucket": 1,
             "storage.object_key": 1
         },
-        { unique: true, name: "uq_thinkigen_documents_s3_object" }
+        {
+            unique: true,
+            name: "uq_thinkigen_documents_s3_object",
+            partialFilterExpression: {
+                "storage.object_key": { $type: "string" }
+            }
+        }
+    ],
+    [
+        {
+            "copies.softcopy.storage.provider": 1,
+            "copies.softcopy.storage.bucket": 1,
+            "copies.softcopy.storage.object_key": 1
+        },
+        {
+            unique: true,
+            name: "uq_thinkigen_documents_student_softcopy_s3_object",
+            partialFilterExpression: {
+                "copies.softcopy.storage.object_key": { $type: "string" }
+            }
+        }
     ],
     [
         {
@@ -573,6 +773,15 @@ if (!db.getCollectionNames().includes(COLLECTION_NAME)) {
         { name: "ix_thinkigen_documents_tenant_checksum" }
     ],
     [
+        { "tenant.school_id": 1, "copies.softcopy.file.checksum_sha256": 1 },
+        {
+            name: "ix_thinkigen_documents_student_softcopy_checksum",
+            partialFilterExpression: {
+                "copies.softcopy.file.checksum_sha256": { $type: "string" }
+            }
+        }
+    ],
+    [
         { "lifecycle.status": 1, created_at: 1 },
         {
             name: "ix_thinkigen_documents_lifecycle_cleanup",
@@ -582,11 +791,48 @@ if (!db.getCollectionNames().includes(COLLECTION_NAME)) {
                 }
             }
         }
+    ],
+    [
+        { "tenant.school_id": 1, document_no: 1 },
+        {
+            name: "ix_thinkigen_documents_tenant_document_no",
+            partialFilterExpression: {
+                document_no: { $type: "string" }
+            }
+        }
+    ],
+    [
+        {
+            "tenant.school_id": 1,
+            "tenant.branch_id": 1,
+            "tenant.academic_year_id": 1,
+            "academic_scope.class_id": 1,
+            "academic_scope.section_id": 1,
+            "owner.entity_type": 1,
+            "lifecycle.status": 1
+        },
+        {
+            name: "ix_thinkigen_documents_academic_scope",
+            partialFilterExpression: {
+                "academic_scope.class_id": { $exists: true }
+            }
+        }
     ]
 ].forEach(function (indexDefinition) {
-    if (!db.thinkigen_documents.getIndexes().some(function (idx) {
+    var existingIndexes = db.thinkigen_documents.getIndexes();
+    var existing = existingIndexes.find(function (idx) {
         return idx.name === indexDefinition[1].name;
-    })) {
+    });
+    if (existing) {
+        var existingPartial = existing.partialFilterExpression ? JSON.stringify(existing.partialFilterExpression) : null;
+        var targetPartial = indexDefinition[1].partialFilterExpression ? JSON.stringify(indexDefinition[1].partialFilterExpression) : null;
+        if (JSON.stringify(existing.key) !== JSON.stringify(indexDefinition[0]) ||
+            (existing.unique === true) !== (indexDefinition[1].unique === true) ||
+            existingPartial !== targetPartial) {
+            db.thinkigen_documents.dropIndex(indexDefinition[1].name);
+            db.thinkigen_documents.createIndex(indexDefinition[0], indexDefinition[1]);
+        }
+    } else {
         db.thinkigen_documents.createIndex(indexDefinition[0], indexDefinition[1]);
     }
 });

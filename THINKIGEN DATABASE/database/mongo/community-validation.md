@@ -29,7 +29,7 @@ Acceptance of a request must validate the pending state, reactivate or create th
 
 ## Storage
 
-Post media and attachments remain embedded metadata arrays. Azure Blob Storage owns internal bytes; MongoDB stores stable `object_key` metadata and never binary data or permanent SAS URLs. FastAPI authorizes access and generates a short-lived SAS URL. `external_url` is reserved for genuinely external content. Where a file participates in the centralized document architecture, use `thinkigen_documents` metadata and its `storage.container` plus `storage.object_key` instead of another file registry.
+Post media and attachments remain embedded metadata arrays. Azure Blob Storage owns internal bytes; MongoDB stores stable `object_key` metadata and never binary data or permanent SAS URLs. FastAPI authorizes access and generates a short-lived SAS URL. Where a file participates in the centralized document architecture, use `thinkigen_documents` metadata and its `storage.container` plus `storage.object_key` instead of another file registry.
 
 ## Migration safety
 

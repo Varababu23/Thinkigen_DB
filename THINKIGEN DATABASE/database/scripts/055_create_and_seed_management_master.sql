@@ -214,12 +214,43 @@ BEGIN
         (20, @DefaultSchoolId, @DefaultBranch2,  N'LIBRARIAN',            N'LIB-0003', N'Qamar',     NULL,     N'Jahan',       N'Campus Librarian',            N'Library Services',        N'lib_1220@schoolname.edu', N'+91 98450 11020', N'FEMALE', '2021-04-15', N'M.Lib.I.Sc, B.A',              N'North Branch Lib L-03'),
         (21, @DefaultSchoolId, @DefaultBranch2,  N'LIBRARIAN',            N'LIB-0004', N'Radha',     NULL,     N'Krishnan',    N'Assistant Librarian',         N'Library Services',        N'lib_1221@schoolname.edu', N'+91 98450 11021', N'FEMALE', '2022-07-01', N'B.Lib.I.Sc, B.Com',            N'North Branch Lib L-04');
 
-    -- Insert seed rows if missing
+    -- Ensure canonical departments exist for @DefaultSchoolId and branches before seeding staff
+    IF OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+    BEGIN
+        INSERT INTO management_schema.department (school_id, branch_id, role_department_code, role_department_name, role, is_active)
+        SELECT @DefaultSchoolId, NULL, CONCAT(N'S', @DefaultSchoolId, N'-IT'), N'Information Technology', N'SUPER_ADMIN', 1
+        WHERE NOT EXISTS (
+            SELECT 1 FROM management_schema.department d
+            WHERE d.school_id = @DefaultSchoolId AND d.branch_id IS NULL AND d.role_department_name = N'Information Technology'
+        );
+
+        INSERT INTO management_schema.department (school_id, branch_id, role_department_code, role_department_name, role, is_active)
+        SELECT b.school_id, b.branch_id, CONCAT(N'B', b.branch_id, N'-', tpl.code_suffix), tpl.role_department_name, tpl.role, 1
+        FROM management_schema.branch b
+        CROSS JOIN (
+            VALUES
+                (N'ADM',  N'General Administration',  N'ADMIN'),
+                (N'ACAD', N'Academic Administration', N'PRINCIPAL, VICE_PRINCIPAL'),
+                (N'TRN',  N'Transportation',          N'TRANSPORT'),
+                (N'FIN',  N'Finance & Accounts',      N'FINANCE'),
+                (N'LIB',  N'Library Services',        N'LIBRARIAN'),
+                (N'TCH',  N'Teaching Faculty',        N'TEACHER'),
+                (N'STU',  N'Student Affairs',         N'STUDENT')
+        ) AS tpl(code_suffix, role_department_name, role)
+        WHERE b.school_id = @DefaultSchoolId
+          AND NOT EXISTS (
+              SELECT 1 FROM management_schema.department d
+              WHERE d.school_id = b.school_id AND d.branch_id = b.branch_id AND d.role_department_name = tpl.role_department_name
+          );
+    END;
+
+    -- Insert seed rows if missing (linked via exact role_department_id)
     INSERT INTO management_schema.management_staff
     (
         user_id,
         school_id,
         branch_id,
+        role_department_id,
         role_name,
         employee_code,
         first_name,
@@ -242,13 +273,14 @@ BEGIN
         s.user_id,
         s.school_id,
         s.branch_id,
+        d.role_department_id,
         s.role_name,
         s.employee_code,
         s.first_name,
         s.middle_name,
         s.last_name,
         s.designation,
-        s.department,
+        d.role_department_name,
         s.email_address,
         s.mobile_number,
         s.gender,
@@ -260,6 +292,10 @@ BEGIN
         SYSUTCDATETIME(),
         SYSUTCDATETIME()
     FROM @SeedStaff s
+    INNER JOIN management_schema.department d
+        ON d.school_id = s.school_id
+       AND ((s.branch_id IS NULL AND d.branch_id IS NULL) OR (s.branch_id = d.branch_id))
+       AND d.role_department_name = s.department
     WHERE NOT EXISTS (
         SELECT 1 FROM management_schema.management_staff ms
         WHERE ms.school_id = s.school_id

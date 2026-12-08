@@ -28,6 +28,7 @@ BEGIN
         user_id                BIGINT          NULL,
         school_id              BIGINT          NOT NULL,
         branch_id              BIGINT          NOT NULL,
+        role_department_id     BIGINT          NOT NULL,
         academic_year_id       BIGINT          NOT NULL,
         class_id               BIGINT          NOT NULL,
         section_id             BIGINT          NOT NULL,
@@ -70,6 +71,8 @@ BEGIN
         CONSTRAINT FK_student_user FOREIGN KEY (user_id) REFERENCES security_schema.users (user_id),
         CONSTRAINT FK_student_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
         CONSTRAINT FK_student_branch_scope FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id),
+        CONSTRAINT FK_student_role_department FOREIGN KEY (role_department_id) REFERENCES management_schema.department (role_department_id),
+        CONSTRAINT FK_student_role_department_branch_scope FOREIGN KEY (school_id, branch_id, role_department_id) REFERENCES management_schema.department (school_id, branch_id, role_department_id),
         CONSTRAINT FK_student_academic_year_scope FOREIGN KEY (school_id, academic_year_id) REFERENCES management_schema.academic_year (school_id, academic_year_id),
         CONSTRAINT FK_student_class_scope FOREIGN KEY (school_id, class_id) REFERENCES management_schema.school_class (school_id, class_id),
         CONSTRAINT FK_student_section_scope FOREIGN KEY (class_id, section_id) REFERENCES management_schema.section (class_id, section_id),
@@ -77,6 +80,95 @@ BEGIN
         CONSTRAINT FK_student_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id),
         CONSTRAINT CK_student_identification_marks_json CHECK (identification_marks IS NULL OR ISJSON(identification_marks) = 1)
     );
+END;
+GO
+
+IF OBJECT_ID(N'student_schema.student', N'U') IS NOT NULL
+   AND COL_LENGTH(N'student_schema.student', N'department_id') IS NOT NULL
+   AND COL_LENGTH(N'student_schema.student', N'role_department_id') IS NULL
+BEGIN
+    EXEC sp_rename N'student_schema.student.department_id', N'role_department_id', N'COLUMN';
+END;
+GO
+
+IF OBJECT_ID(N'student_schema.student', N'U') IS NOT NULL
+   AND COL_LENGTH(N'student_schema.student', N'role_department_id') IS NULL
+BEGIN
+    ALTER TABLE student_schema.student
+        ADD role_department_id BIGINT NULL;
+END;
+GO
+
+IF OBJECT_ID(N'student_schema.student', N'U') IS NOT NULL
+   AND OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+   AND COL_LENGTH(N'student_schema.student', N'role_department_id') IS NOT NULL
+   AND EXISTS (SELECT 1 FROM student_schema.student WHERE role_department_id IS NULL)
+BEGIN
+    INSERT INTO management_schema.department (school_id, branch_id, role_department_code, role_department_name, role)
+    SELECT DISTINCT st.school_id, st.branch_id, CONCAT(N'B', st.branch_id, N'-STU'), N'Student Affairs', N'STUDENT'
+    FROM student_schema.student st
+    WHERE NOT EXISTS (
+        SELECT 1 FROM management_schema.department d
+        WHERE d.school_id = st.school_id AND d.branch_id = st.branch_id AND d.role_department_name = N'Student Affairs'
+    );
+
+    UPDATE st
+    SET st.role_department_id = d.role_department_id
+    FROM student_schema.student st
+    INNER JOIN management_schema.department d
+        ON d.school_id = st.school_id
+       AND d.branch_id = st.branch_id
+       AND d.role_department_name = N'Student Affairs'
+    WHERE st.role_department_id IS NULL;
+END;
+GO
+
+IF OBJECT_ID(N'student_schema.student', N'U') IS NOT NULL
+   AND OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM sys.columns
+        WHERE object_id = OBJECT_ID(N'student_schema.student')
+          AND name = N'role_department_id'
+          AND is_nullable = 1
+    )
+       AND NOT EXISTS (SELECT 1 FROM student_schema.student WHERE role_department_id IS NULL)
+    BEGIN
+        ALTER TABLE student_schema.student
+            ALTER COLUMN role_department_id BIGINT NOT NULL;
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.foreign_keys
+        WHERE name = N'FK_student_role_department'
+          AND parent_object_id = OBJECT_ID(N'student_schema.student')
+    )
+    BEGIN
+        ALTER TABLE student_schema.student
+            ADD CONSTRAINT FK_student_role_department
+            FOREIGN KEY (role_department_id) REFERENCES management_schema.department (role_department_id);
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.foreign_keys
+        WHERE name = N'FK_student_role_department_branch_scope'
+          AND parent_object_id = OBJECT_ID(N'student_schema.student')
+    )
+    BEGIN
+        ALTER TABLE student_schema.student
+            ADD CONSTRAINT FK_student_role_department_branch_scope
+            FOREIGN KEY (school_id, branch_id, role_department_id) REFERENCES management_schema.department (school_id, branch_id, role_department_id);
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.indexes
+        WHERE name = N'IX_student_role_department'
+          AND object_id = OBJECT_ID(N'student_schema.student')
+    )
+    BEGIN
+        CREATE NONCLUSTERED INDEX IX_student_role_department
+            ON student_schema.student (school_id, branch_id, role_department_id, is_active);
+    END;
 END;
 GO
 

@@ -16,7 +16,7 @@ CREATE TABLE #schema_test_failures
     detail    NVARCHAR(500) NOT NULL
 );
 
-/* Expected: 54+ tables across 9 schemas */
+/* Expected: 67 tables across 9 schemas */
 DECLARE @table_count INT;
 SELECT @table_count = COUNT(*)
 FROM sys.tables t
@@ -26,9 +26,9 @@ WHERE s.name IN (
     N'finance_schema', N'library_schema', N'transport_schema', N'alumni_schema', N'sports_schema'
 );
 
-IF @table_count < 54
+IF @table_count < 67
     INSERT INTO #schema_test_failures (test_name, detail)
-    VALUES (N'table_count', CONCAT(N'Expected >= 54 tables, found ', @table_count));
+    VALUES (N'table_count', CONCAT(N'Expected >= 67 tables, found ', @table_count));
 
 IF NOT EXISTS (SELECT 1 FROM security_schema.users WHERE email_address = N'admin@thinkigen.local')
     INSERT INTO #schema_test_failures (test_name, detail)
@@ -75,6 +75,148 @@ IF NOT EXISTS (
     INSERT INTO #schema_test_failures (test_name, detail)
     VALUES (N'scope_index_branch', N'UQ_branch_school_scope missing');
 
+IF COL_LENGTH(N'management_schema.school_class', N'branch_id') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'school_class_branch_id_exists', N'branch_id column missing from management_schema.school_class');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_school_class_branch'
+      AND parent_object_id = OBJECT_ID(N'management_schema.school_class')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'school_class_branch_fk', N'FK_school_class_branch foreign key missing');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_school_class_branch_scope'
+      AND parent_object_id = OBJECT_ID(N'management_schema.school_class')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'school_class_branch_scope_fk', N'FK_school_class_branch_scope composite foreign key missing');
+
+IF EXISTS (
+    SELECT 1 FROM sys.key_constraints
+    WHERE name = N'UQ_school_class_school_name'
+      AND parent_object_id = OBJECT_ID(N'management_schema.school_class')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'school_class_legacy_unique', N'Legacy UQ_school_class_school_name must be replaced by UQ_school_class_branch_name');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'UQ_school_class_branch_name'
+      AND object_id = OBJECT_ID(N'management_schema.school_class')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'school_class_branch_name_uq', N'UQ_school_class_branch_name unique constraint missing');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'UQ_school_class_branch_scope'
+      AND object_id = OBJECT_ID(N'management_schema.school_class')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'scope_index_school_class_branch', N'UQ_school_class_branch_scope missing');
+
+IF OBJECT_ID(N'management_schema.subject_department', N'U') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'subject_department_table', N'management_schema.subject_department table missing');
+
+IF COL_LENGTH(N'management_schema.subject_department', N'subject_department_id') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'subject_department_pk_name', N'subject_department_id missing on management_schema.subject_department');
+
+IF COL_LENGTH(N'management_schema.subject_department', N'subject_department_code') IS NULL
+   OR COL_LENGTH(N'management_schema.subject_department', N'subject_department_name') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'subject_department_code_name', N'subject_department_code or subject_department_name missing on management_schema.subject_department');
+
+IF OBJECT_ID(N'management_schema.department', N'U') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'department_table', N'management_schema.department table missing');
+
+IF COL_LENGTH(N'management_schema.department', N'role_department_id') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'department_pk_name', N'role_department_id missing on management_schema.department');
+
+IF COL_LENGTH(N'management_schema.department', N'role_department_code') IS NULL
+   OR COL_LENGTH(N'management_schema.department', N'role_department_name') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'department_code_name', N'role_department_code or role_department_name missing on management_schema.department');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'UQ_department_school_code'
+      AND object_id = OBJECT_ID(N'management_schema.department')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'department_school_code_uq', N'UQ_department_school_code missing');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'UQ_department_branch_name'
+      AND object_id = OBJECT_ID(N'management_schema.department')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'department_branch_name_uq', N'UQ_department_branch_name missing');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'UQ_department_branch_scope'
+      AND object_id = OBJECT_ID(N'management_schema.department')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'scope_index_department_branch', N'UQ_department_branch_scope missing');
+
+IF COL_LENGTH(N'management_schema.management_staff', N'role_department_id') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'management_staff_role_department_id', N'role_department_id missing on management_schema.management_staff');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_management_staff_role_department_branch_scope'
+      AND parent_object_id = OBJECT_ID(N'management_schema.management_staff')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'management_staff_role_department_fk', N'FK_management_staff_role_department_branch_scope missing');
+
+IF COL_LENGTH(N'teachers_schema.teacher', N'role_department_id') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'teacher_role_department_id', N'role_department_id missing on teachers_schema.teacher');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_teacher_role_department_branch_scope'
+      AND parent_object_id = OBJECT_ID(N'teachers_schema.teacher')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'teacher_role_department_fk', N'FK_teacher_role_department_branch_scope missing');
+
+IF COL_LENGTH(N'student_schema.student', N'role_department_id') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'student_role_department_id', N'role_department_id missing on student_schema.student');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_student_role_department_branch_scope'
+      AND parent_object_id = OBJECT_ID(N'student_schema.student')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'student_role_department_fk', N'FK_student_role_department_branch_scope missing');
+
+IF COL_LENGTH(N'transport_schema.staff', N'role_department_id') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'transport_staff_role_department_id', N'role_department_id missing on transport_schema.staff');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_transport_staff_role_department_branch_scope'
+      AND parent_object_id = OBJECT_ID(N'transport_schema.staff')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'transport_staff_role_department_fk', N'FK_transport_staff_role_department_branch_scope missing');
+
 IF NOT EXISTS (
     SELECT 1 FROM sys.foreign_keys
     WHERE name = N'FK_student_branch_scope'
@@ -97,27 +239,39 @@ IF OBJECT_ID(N'student_schema.assessment_result', N'U') IS NULL
 
 IF OBJECT_ID(N'finance_schema.fee_structure_term', N'U') IS NULL
     INSERT INTO #schema_test_failures (test_name, detail)
-    VALUES (N'fee_structure_term', N'fee_structure_term table missing');
+    VALUES (N'fee_structure_term', N'finance_schema.fee_structure_term table missing');
 
-IF OBJECT_ID(N'finance_schema.fee_structure_other', N'U') IS NULL
+IF OBJECT_ID(N'finance_schema.student_fee_record', N'U') IS NULL
     INSERT INTO #schema_test_failures (test_name, detail)
-    VALUES (N'fee_structure_other', N'fee_structure_other table missing');
+    VALUES (N'student_fee_record', N'finance_schema.student_fee_record table missing');
 
-IF OBJECT_ID(N'finance_schema.term_fee_payment_transaction', N'U') IS NULL
+IF OBJECT_ID(N'finance_schema.fee_payment_transaction', N'U') IS NULL
     INSERT INTO #schema_test_failures (test_name, detail)
-    VALUES (N'term_fee_payment_transaction', N'term_fee_payment_transaction table missing');
+    VALUES (N'fee_payment_transaction', N'finance_schema.fee_payment_transaction table missing');
 
-IF OBJECT_ID(N'finance_schema.other_fee_payment_transaction', N'U') IS NULL
+IF OBJECT_ID(N'finance_schema.fee_structure_other', N'U') IS NOT NULL
     INSERT INTO #schema_test_failures (test_name, detail)
-    VALUES (N'other_fee_payment_transaction', N'other_fee_payment_transaction table missing');
+    VALUES (N'legacy_fee_structure_other', N'legacy fee_structure_other must not exist');
 
-IF OBJECT_ID(N'finance_schema.fee_payment_transaction', N'U') IS NOT NULL
+IF OBJECT_ID(N'finance_schema.student_term_fee_record', N'U') IS NOT NULL
     INSERT INTO #schema_test_failures (test_name, detail)
-    VALUES (N'legacy_fee_payment_transaction', N'legacy fee_payment_transaction must not exist');
+    VALUES (N'legacy_student_term_fee_record', N'legacy student_term_fee_record must not exist');
 
-IF NOT EXISTS (SELECT 1 FROM security_schema.schema_version WHERE migration_name = N'002_security')
+IF OBJECT_ID(N'finance_schema.student_other_fee_record', N'U') IS NOT NULL
     INSERT INTO #schema_test_failures (test_name, detail)
-    VALUES (N'schema_version', N'schema_version not populated');
+    VALUES (N'legacy_student_other_fee_record', N'legacy student_other_fee_record must not exist');
+
+IF OBJECT_ID(N'finance_schema.term_fee_payment_transaction', N'U') IS NOT NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'legacy_term_fee_payment_transaction', N'legacy term_fee_payment_transaction must not exist');
+
+IF OBJECT_ID(N'finance_schema.other_fee_payment_transaction', N'U') IS NOT NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'legacy_other_fee_payment_transaction', N'legacy other_fee_payment_transaction must not exist');
+
+IF NOT EXISTS (SELECT 1 FROM security_schema.schema_version WHERE migration_name IN (N'002_security', N'002_security.sql'))
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'schema_version', N'schema_version not populated for 002_security');
 
 IF OBJECT_ID(N'student_schema.grievance_history', N'U') IS NULL
     INSERT INTO #schema_test_failures (test_name, detail)
@@ -152,7 +306,7 @@ IF NOT EXISTS (
 
 IF NOT EXISTS (
     SELECT 1 FROM security_schema.schema_version
-    WHERE migration_name = N'013_grievance'
+    WHERE migration_name IN (N'013_grievance', N'013_grievance.sql')
 )
     INSERT INTO #schema_test_failures (test_name, detail)
     VALUES (N'grievance_migration_version', N'013_grievance not recorded in schema_version');
@@ -347,10 +501,6 @@ IF NOT EXISTS (
     INSERT INTO #schema_test_failures (test_name, detail)
     VALUES (N'exam_stage_index', N'IX_exam_academic_stage index missing');
 
-IF OBJECT_ID(N'management_schema.vw_exam_stage_details', N'V') IS NULL
-    INSERT INTO #schema_test_failures (test_name, detail)
-    VALUES (N'exam_stage_details_view', N'management_schema.vw_exam_stage_details view missing');
-
 IF EXISTS (
     SELECT 1 FROM management_schema.exam
     WHERE current_stage NOT IN (
@@ -498,6 +648,63 @@ IF EXISTS (
     INSERT INTO #schema_test_failures (test_name, detail)
     VALUES (N'exam_schedule_evaluated_by_valid', N'management_schema.exam_schedule contains invalid evaluated_by teacher_id');
 
+/* Verify tables from modules 015 and 021-027 */
+IF OBJECT_ID(N'transport_schema.vehicle', N'U') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'transport_vehicle_table', N'transport_schema.vehicle table missing');
+
+IF OBJECT_ID(N'transport_schema.staff', N'U') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'transport_staff_table', N'transport_schema.staff table missing');
+
+IF OBJECT_ID(N'transport_schema.vehicle_route', N'U') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'transport_vehicle_route_table', N'transport_schema.vehicle_route table missing');
+
+IF OBJECT_ID(N'transport_schema.vehicle_route_stop', N'U') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'transport_vehicle_route_stop_table', N'transport_schema.vehicle_route_stop table missing');
+
+IF OBJECT_ID(N'transport_schema.trip', N'U') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'transport_trip_table', N'transport_schema.trip table missing');
+
+IF OBJECT_ID(N'student_schema.transport_assignment', N'U') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'transport_assignment_table', N'student_schema.transport_assignment table missing');
+
+IF OBJECT_ID(N'student_schema.student_exam_performance', N'U') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'student_exam_performance_table', N'student_schema.student_exam_performance table missing');
+
+IF OBJECT_ID(N'student_schema.student_personality_development', N'U') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'student_personality_development_table', N'student_schema.student_personality_development table missing');
+
+IF OBJECT_ID(N'student_schema.student_cultural_participation', N'U') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'student_cultural_participation_table', N'student_schema.student_cultural_participation table missing');
+
+IF OBJECT_ID(N'management_schema.grievance_department', N'U') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'grievance_department_table', N'management_schema.grievance_department table missing');
+
+IF OBJECT_ID(N'sports_schema.student_sport_history', N'U') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'student_sport_history_table', N'sports_schema.student_sport_history table missing');
+
+IF OBJECT_ID(N'teachers_schema.teacher_leave_application', N'U') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'teacher_leave_application_table', N'teachers_schema.teacher_leave_application table missing');
+
+IF OBJECT_ID(N'teachers_schema.teacher_grievance', N'U') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'teacher_grievance_table', N'teachers_schema.teacher_grievance table missing');
+
+IF OBJECT_ID(N'teachers_schema.teacher_attendance', N'U') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'teacher_attendance_table', N'teachers_schema.teacher_attendance table missing');
+
 IF EXISTS (SELECT 1 FROM #schema_test_failures)
 BEGIN
     SELECT test_name, detail FROM #schema_test_failures;
@@ -506,5 +713,5 @@ BEGIN
 END;
 
 DROP TABLE #schema_test_failures;
-PRINT N'Schema integrity tests PASSED (51 tables, simplified security, finance 6-table model, grievance 2-table refactor, alumni module, seeds).';
+PRINT N'Schema integrity tests PASSED (67 tables across 9 schemas, simplified security, finance 3-table model, grievance 2-table refactor, alumni, sports, teacher modules, seeds).';
 GO

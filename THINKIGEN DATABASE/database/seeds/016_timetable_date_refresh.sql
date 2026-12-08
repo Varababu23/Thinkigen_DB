@@ -39,7 +39,7 @@ BEGIN TRY
     /* ---------------------------------------------------------------------- */
     /* Step 0: Build a 2-week calendar from TODAY (skipping Sundays)           */
     /* ---------------------------------------------------------------------- */
-    DECLARE @Today DATE = CAST(GETDATE() AS DATE);
+    DECLARE @Today DATE = CAST(DATEADD(MINUTE, 330, SYSUTCDATETIME()) AS DATE);
 
     CREATE TABLE #NewCal
     (

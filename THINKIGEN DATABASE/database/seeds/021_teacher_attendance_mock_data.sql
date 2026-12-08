@@ -97,7 +97,7 @@ BEGIN TRY
     -- STEP 1: RESOLVE DATE RANGE & ACADEMIC YEAR
     -- -------------------------------------------------------------------------
     DECLARE @StartDate DATE;
-    DECLARE @EndDate DATE = CAST(GETDATE() AS DATE);
+    DECLARE @EndDate DATE = CAST(DATEADD(MINUTE, 330, SYSUTCDATETIME()) AS DATE);
     DECLARE @AcademicYearId BIGINT;
 
     -- Resolve Active Academic Year

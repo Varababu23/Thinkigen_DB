@@ -74,12 +74,12 @@ BEGIN
     PRINT N'  Creating table management_schema.subject_department...';
     CREATE TABLE management_schema.subject_department
     (
-        department_id       BIGINT          NOT NULL IDENTITY(1, 1),
-        school_id           BIGINT          NOT NULL,
-        branch_id           BIGINT          NOT NULL,
-        subject_id          BIGINT          NOT NULL,
-        department_code     NVARCHAR(50)    NOT NULL,
-        department_name     NVARCHAR(150)   NOT NULL,
+        subject_department_id   BIGINT          NOT NULL IDENTITY(1, 1),
+        school_id               BIGINT          NOT NULL,
+        branch_id               BIGINT          NOT NULL,
+        subject_id              BIGINT          NOT NULL,
+        subject_department_code NVARCHAR(50)    NOT NULL,
+        subject_department_name NVARCHAR(150)   NOT NULL,
         hod_teacher_id      BIGINT          NULL,
         hod_user_id         BIGINT          NULL,
         teacher_ids         NVARCHAR(MAX)   NULL,
@@ -91,9 +91,9 @@ BEGIN
         updated_at          DATETIME2(0)    NOT NULL CONSTRAINT DF_subject_department_updated_at DEFAULT (SYSUTCDATETIME()),
         updated_by          BIGINT          NULL,
         row_version         ROWVERSION      NOT NULL,
-        CONSTRAINT PK_subject_department PRIMARY KEY CLUSTERED (department_id),
+        CONSTRAINT PK_subject_department PRIMARY KEY CLUSTERED (subject_department_id),
         CONSTRAINT UQ_subject_department_scope UNIQUE NONCLUSTERED (school_id, branch_id, subject_id),
-        CONSTRAINT UQ_subject_department_branch_code UNIQUE NONCLUSTERED (school_id, branch_id, department_code),
+        CONSTRAINT UQ_subject_department_branch_code UNIQUE NONCLUSTERED (school_id, branch_id, subject_department_code),
         CONSTRAINT FK_subject_department_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
         CONSTRAINT FK_subject_department_branch FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id),
         CONSTRAINT FK_subject_department_subject FOREIGN KEY (subject_id) REFERENCES management_schema.subject (subject_id),
@@ -123,7 +123,7 @@ BEGIN
     PRINT N'  Creating index IX_subject_department_branch_active...';
     CREATE NONCLUSTERED INDEX IX_subject_department_branch_active 
         ON management_schema.subject_department (branch_id, is_active) 
-        INCLUDE (subject_id, department_name);
+        INCLUDE (subject_id, subject_department_name);
 END;
 GO
 
@@ -136,7 +136,7 @@ BEGIN
     PRINT N'  Creating index IX_subject_department_subject_active...';
     CREATE NONCLUSTERED INDEX IX_subject_department_subject_active 
         ON management_schema.subject_department (subject_id, is_active) 
-        INCLUDE (branch_id, department_name);
+        INCLUDE (branch_id, subject_department_name);
 END;
 GO
 
@@ -168,7 +168,7 @@ BEGIN
     ALTER TABLE teachers_schema.teacher WITH CHECK
         ADD CONSTRAINT FK_teacher_subject_department 
         FOREIGN KEY (subject_department_id) 
-        REFERENCES management_schema.subject_department (department_id);
+        REFERENCES management_schema.subject_department (subject_department_id);
 
     ALTER TABLE teachers_schema.teacher CHECK CONSTRAINT FK_teacher_subject_department;
     PRINT N'  ✔ Foreign key constraint added and verified.';
@@ -267,7 +267,7 @@ IF @AdminUserId IS NULL SET @AdminUserId = 1;
              N'[75,76,77,78,79,80]',
              N'[175,176,177,178,179,180]',
              N'["Mukul Ghosh","Neelam Menon","Nitin Shetty","Nirmala Pai","Pradeep Mishra","Pallavi Tiwari"]')
-    ) AS v(department_id, school_id, branch_id, subject_id, department_code, department_name, hod_teacher_id, hod_user_id, teacher_ids, user_ids, teacher_names)
+    ) AS v(subject_department_id, school_id, branch_id, subject_id, subject_department_code, subject_department_name, hod_teacher_id, hod_user_id, teacher_ids, user_ids, teacher_names)
 )
 MERGE INTO management_schema.subject_department AS target
 USING ExplicitDepartments AS source
@@ -276,8 +276,8 @@ ON (target.school_id = source.school_id
     AND target.subject_id = source.subject_id)
 WHEN MATCHED THEN
     UPDATE SET 
-        target.department_code = source.department_code,
-        target.department_name = source.department_name,
+        target.subject_department_code = source.subject_department_code,
+        target.subject_department_name = source.subject_department_name,
         target.hod_teacher_id  = source.hod_teacher_id,
         target.hod_user_id     = source.hod_user_id,
         target.teacher_ids     = source.teacher_ids,
@@ -288,14 +288,14 @@ WHEN MATCHED THEN
 WHEN NOT MATCHED THEN
     INSERT (
         school_id, branch_id, subject_id,
-        department_code, department_name,
+        subject_department_code, subject_department_name,
         hod_teacher_id, hod_user_id,
         teacher_ids, user_ids, teacher_names,
         is_active, created_at, created_by, updated_at
     )
     VALUES (
         source.school_id, source.branch_id, source.subject_id,
-        source.department_code, source.department_name,
+        source.subject_department_code, source.subject_department_name,
         source.hod_teacher_id, source.hod_user_id,
         source.teacher_ids, source.user_ids, source.teacher_names,
         1, SYSUTCDATETIME(), @AdminUserId, SYSUTCDATETIME()
@@ -362,7 +362,7 @@ PRINT N'-- Batch 6: Backfilling subject_department_id on teachers_schema.teacher
 
 UPDATE t
 SET 
-    t.subject_department_id = sd.department_id,
+    t.subject_department_id = sd.subject_department_id,
     t.updated_at            = SYSUTCDATETIME()
 FROM teachers_schema.teacher t
 INNER JOIN management_schema.subject_department sd
@@ -370,7 +370,7 @@ INNER JOIN management_schema.subject_department sd
    AND sd.branch_id = t.branch_id
    AND sd.subject_id = t.subject_id
 WHERE t.subject_department_id IS NULL 
-   OR t.subject_department_id <> sd.department_id;
+   OR t.subject_department_id <> sd.subject_department_id;
 
 DECLARE @BackfilledTeachers INT = @@ROWCOUNT;
 PRINT N'  ✔ Successfully updated subject_department_id on ' + CAST(@BackfilledTeachers AS NVARCHAR(10)) + N' teacher records.';
@@ -429,14 +429,14 @@ PRINT N'REPORT 1: ALL 12 SUBJECT DEPARTMENTS (CENTRAL & NORTH CAMPUSES)';
 PRINT N'================================================================================';
 
 SELECT 
-    sd.department_id,
+    sd.subject_department_id,
     b.branch_name,
     s.subject_code,
     s.subject_name,
-    sd.department_code,
-    sd.department_name,
+    sd.subject_department_code,
+    sd.subject_department_name,
     CONCAT(hod.first_name, N' ', hod.last_name, N' (TCHR', FORMAT(hod.teacher_id, '000'), N')') AS hod_name,
-    (SELECT COUNT(*) FROM teachers_schema.teacher t WHERE t.subject_department_id = sd.department_id) AS enrolled_teachers_count,
+    (SELECT COUNT(*) FROM teachers_schema.teacher t WHERE t.subject_department_id = sd.subject_department_id) AS enrolled_teachers_count,
     sd.teacher_ids,
     sd.user_ids,
     CASE 
@@ -456,7 +456,7 @@ PRINT N'REPORT 2: EXPANDED ROSTER OF CENTRAL CAMPUS ENGLISH DEPARTMENT VIA OPENJ
 PRINT N'================================================================================';
 
 SELECT 
-    sd.department_name,
+    sd.subject_department_name,
     j.teacher_index,
     j.teacher_id,
     j.user_id,
@@ -477,6 +477,6 @@ CROSS APPLY (
     INNER JOIN OPENJSON(sd.teacher_names) n_names ON t_ids.[key] = n_names.[key]
 ) j
 LEFT JOIN teachers_schema.teacher t ON t.teacher_id = j.teacher_id
-WHERE sd.department_id = 1
+WHERE sd.subject_department_id = 1
 ORDER BY j.teacher_index;
 GO

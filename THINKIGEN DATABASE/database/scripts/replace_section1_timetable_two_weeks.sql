@@ -5,7 +5,7 @@ MODULE:        008_timetable.sql / management_schema.timetable & timetable_perio
 PURPOSE:       Replace existing mock data for timetable creation for:
                - school_id  = 1
                - branch_id  = 1
-               - class_id   = 1 (Class 8 - Central)
+               - class_id   = 1 (Class 1)
                - section_id = 1 (Section A)
                - subject_id = 3 (Science) mapped strictly to MongoDB syllabus topics
 DATE RANGE:    From TODAY (GETDATE()) for UP TO 2 WEEKS (12 active school days)
@@ -35,7 +35,7 @@ BEGIN TRY
     DECLARE @BranchId  BIGINT = 1;
     DECLARE @ClassId   BIGINT = 1;
     DECLARE @SectionId BIGINT = 1;
-    DECLARE @Today     DATE   = CAST(GETDATE() AS DATE);
+    DECLARE @Today     DATE   = CAST(DATEADD(MINUTE, 330, SYSUTCDATETIME()) AS DATE);
 
     IF NOT EXISTS (SELECT 1 FROM management_schema.school WHERE school_id = @SchoolId)
         THROW 50001, N'Referenced school_id = 1 does not exist in management_schema.school.', 1;
@@ -142,7 +142,7 @@ BEGIN TRY
     FROM management_schema.timetable
     WHERE school_id = @SchoolId AND branch_id = @BranchId AND academic_year_id = @AcademicYearId AND class_id = @ClassId AND section_id = @SectionId;
 
-    DECLARE @TimetableTitle NVARCHAR(150) = CONCAT(N'2026-2027 Class 8 - Central - Section A Timetable (', CONVERT(VARCHAR(10), @MinDate, 120), N' to ', CONVERT(VARCHAR(10), @MaxDate, 120), N')');
+    DECLARE @TimetableTitle NVARCHAR(150) = CONCAT(N'2026-2027 Class 1 - Section A Timetable (', CONVERT(VARCHAR(10), @MinDate, 120), N' to ', CONVERT(VARCHAR(10), @MaxDate, 120), N')');
 
     IF @TimetableId IS NULL
     BEGIN

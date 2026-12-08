@@ -21,7 +21,8 @@ Subject name and code are **not duplicated** on this table.
 | school_id | BIGINT | NO | School FK |
 | branch_id | BIGINT | NO | Branch FK |
 | subject_id | BIGINT | YES | Optional FK → subject master |
-| subject_department_id | BIGINT | YES | Optional FK → management_schema.subject_department.department_id |
+| subject_department_id | BIGINT | YES | Optional FK → management_schema.subject_department.subject_department_id |
+| role_department_id | BIGINT | NO | FK → management_schema.department.role_department_id (Teaching Faculty) |
 | designation | VARCHAR(100) | NO | `<subject_name> Teacher` (mapped from subject master) |
 | employee_code | NVARCHAR(50) | NO | Unique per school |
 | status | NVARCHAR(20) | NO | ACTIVE / INACTIVE / ON_LEAVE |

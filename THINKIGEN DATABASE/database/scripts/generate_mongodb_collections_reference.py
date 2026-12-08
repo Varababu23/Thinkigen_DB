@@ -67,6 +67,9 @@ def extract_purpose(header: str) -> str:
 
 
 def extract_collection_name(text: str, fallback: str) -> str:
+    m = re.search(r'(?:var|const|let)\s+COLLECTION_NAME\s*=\s*"([^"]+)"', text)
+    if m:
+        return m.group(1)
     m = re.search(r'createCollection\(\s*"([^"]+)"', text)
     if m:
         return m.group(1)
@@ -75,11 +78,30 @@ def extract_collection_name(text: str, fallback: str) -> str:
 
 
 def extract_validator_call(text: str, collection: str) -> str:
-    """Return createCollection(... validationAction: \"error\" }) block."""
+    """Return createCollection(... validationAction: \"error\" }) or validator declaration block."""
     needle = f'db.createCollection("{collection}"'
     start = text.find(needle)
     if start < 0:
-        return ""
+        # Handle scripts using `var validator = { ... };` + `db.createCollection(COLLECTION_NAME, ...)`
+        val_m = re.search(r"\b(?:var|const|let)\s+validator\s*=\s*\{", text)
+        if not val_m:
+            return ""
+        i = val_m.end() - 1
+        depth = 0
+        end = None
+        for j in range(i, len(text)):
+            ch = text[j]
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    end = j + 1
+                    break
+        if end is None:
+            return ""
+        return text[val_m.start():end].rstrip() + ";"
+
     # find matching closing for createCollection( ... );
     i = text.find("(", start)
     depth = 0
@@ -96,15 +118,65 @@ def extract_validator_call(text: str, collection: str) -> str:
     if end is None:
         return ""
     block = text[start:end].rstrip()
-    if not block.endswith(";"):
-        # include trailing ); already ended at )
-        pass
+    if "$jsonSchema" not in block:
+        val_m = re.search(r"\b(?:var|const|let)\s+validator\s*=\s*\{", text)
+        if val_m:
+            vi = val_m.end() - 1
+            vdepth = 0
+            vend = None
+            for vj in range(vi, len(text)):
+                ch = text[vj]
+                if ch == "{":
+                    vdepth += 1
+                elif ch == "}":
+                    vdepth -= 1
+                    if vdepth == 0:
+                        vend = vj + 1
+                        break
+            if vend is not None:
+                return text[val_m.start():vend].rstrip() + ";"
     return block + ";"
+
+
+def _split_top_level_items(body: str) -> list[str]:
+    items: list[str] = []
+    cur: list[str] = []
+    depth = 0
+    in_str = False
+    str_ch = ""
+    i = 0
+    while i < len(body):
+        ch = body[i]
+        if ch in ('"', "'"):
+            cur.append(ch)
+            if in_str and ch == str_ch and body[i - 1:i] != "\\":
+                in_str = False
+            elif not in_str:
+                in_str = True
+                str_ch = ch
+        elif not in_str:
+            if ch in "[{(":
+                depth += 1
+            elif ch in "]})":
+                depth = max(0, depth - 1)
+            elif ch == "," and depth == 0:
+                items.append("".join(cur).strip())
+                cur = []
+                i += 1
+                continue
+            cur.append(ch)
+        else:
+            cur.append(ch)
+        i += 1
+    tail = "".join(cur).strip()
+    if tail:
+        items.append(tail)
+    return items
 
 
 def extract_indexes(text: str, collection: str) -> list[str]:
     indexes: list[str] = []
-    # createIndex({ ... }, { ... })
+    # 1. Direct db.<collection>.createIndex({ ... }, { ... })
     pattern = re.compile(
         rf"db\.{re.escape(collection)}\.createIndex\(\s*(\{{.*?\}})\s*,\s*(\{{.*?\}})\s*\)",
         re.S,
@@ -123,6 +195,33 @@ def extract_indexes(text: str, collection: str) -> list[str]:
             extras.append("TTL")
         suffix = f" [{', '.join(extras)}]" if extras else ""
         indexes.append(f"`{name}` — `{keys}`{suffix}")
+
+    # 2. Array-based [...].forEach(...) index definitions
+    if not indexes:
+        arr_m = re.search(r"\[\s*\[\s*\{.*?\}\s*,\s*\{.*?\}\s*\].*?\]\s*\.forEach", text, re.S)
+        if arr_m:
+            arr_body = arr_m.group(0)[1:arr_m.group(0).rfind("]")]
+            for entry in _split_top_level_items(arr_body):
+                if not (entry.startswith("[") and entry.endswith("]")):
+                    continue
+                pair = _split_top_level_items(entry[1:-1])
+                if len(pair) != 2:
+                    continue
+                keys = re.sub(r"\s+", " ", pair[0].strip())
+                opts = re.sub(r"\s+", " ", pair[1].strip())
+                name_m = re.search(r'name:\s*"([^"]+)"', opts)
+                name = name_m.group(1) if name_m else "(unnamed)"
+                extras = []
+                if "unique: true" in opts:
+                    extras.append("unique")
+                if "partialFilterExpression" in opts:
+                    extras.append("partial")
+                if "sparse: true" in opts:
+                    extras.append("sparse")
+                if "expireAfterSeconds" in opts:
+                    extras.append("TTL")
+                suffix = f" [{', '.join(extras)}]" if extras else ""
+                indexes.append(f"`{name}` — `{keys}`{suffix}")
     return indexes
 
 

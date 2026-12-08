@@ -21,8 +21,8 @@ All domain tables and schema modifications are organized cleanly by domain in ca
 | `013_grievance.sql` | Grievances | grievance (3-status), grievance_history (one-to-one lifecycle) |
 | `014_library.sql` | Library | library_book (isbn, publisher, publication_year, location), library_book_copy, library_book_borrow, library_book_reservation, library_bookmark |
 | `015_transport.sql` | Transport | vehicle, staff, vehicle_route, trip, trip_stop, speed_measurement, transport_assignment, transport_change_request |
-| `016_finance.sql` | Finance | fee_structure_term, fee_structure_other, student_term_fee_record, student_other_fee_record, term_fee_payment_transaction, other_fee_payment_transaction |
-| `017_exam.sql` | Exams (management) | exam (current_stage, stage_updated_at), exam_schedule (evaluation_start_date, evaluation_end_date), vw_exam_stage_details |
+| `016_finance.sql` | Finance | fee_structure_term, student_fee_record, fee_payment_transaction |
+| `017_exam.sql` | Exams (management) | exam (current_stage, stage_updated_at), exam_schedule (evaluation_start_date, evaluation_end_date, evaluated_by) |
 | `018_student_achievements.sql` | Achievements | student_achievement |
 | `019_student_residency_and_section_class_teacher.sql` | Residency & Class Teacher | student_residency, section_class_teacher |
 | `020_alumni.sql` | Alumni | alumni_profile, alumni_story |

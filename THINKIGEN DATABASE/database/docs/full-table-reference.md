@@ -41,20 +41,23 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 - `library_schema.library_book_borrow`
 - `library_schema.library_book_copy`
 
-### `management_schema` (14 tables)
+### `management_schema` (17 tables)
 
 - `management_schema.academic_year`
 - `management_schema.announcement`
 - `management_schema.branch`
 - `management_schema.class_subject`
+- `management_schema.department`
 - `management_schema.exam`
 - `management_schema.exam_schedule`
 - `management_schema.grievance_department`
 - `management_schema.holiday`
+- `management_schema.management_staff`
 - `management_schema.school`
 - `management_schema.school_class`
 - `management_schema.section`
 - `management_schema.subject`
+- `management_schema.subject_department`
 - `management_schema.timetable`
 - `management_schema.timetable_period`
 
@@ -68,7 +71,7 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 
 - `sports_schema.student_sport_history`
 
-### `student_schema` (15 tables)
+### `student_schema` (16 tables)
 
 - `student_schema.assessment_result`
 - `student_schema.exam_result`
@@ -83,6 +86,7 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 - `student_schema.student_guardian`
 - `student_schema.student_leave`
 - `student_schema.student_leave_status_history`
+- `student_schema.student_medical`
 - `student_schema.student_personality_development`
 - `student_schema.student_personality_development_review`
 
@@ -100,7 +104,7 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 - `teachers_schema.teacher_leave_status_history`
 - `teachers_schema.teacher_subject_assignment`
 
-**Total: 52 tables**
+**Total: 56 tables**
 
 ## `alumni_schema`
 
@@ -417,6 +421,10 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 | `category` | `NVARCHAR(100)` | NOT NULL |  |
 | `language` | `NVARCHAR(50)` | NOT NULL |  |
 | `edition` | `NVARCHAR(50)` | NULL |  |
+| `isbn` | `NVARCHAR(20)` | NULL |  |
+| `publisher` | `NVARCHAR(150)` | NULL |  |
+| `publication_year` | `INT` | NULL |  |
+| `location` | `NVARCHAR(100)` | NULL |  |
 | `description` | `NVARCHAR(MAX)` | NULL |  |
 | `total_copies` | `INT` | NOT NULL |  |
 | `available_copies` | `INT` | NOT NULL |  |
@@ -439,6 +447,7 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 - `CONSTRAINT CK_library_book_total_copies CHECK (total_copies >= 0)`
 - `CONSTRAINT CK_library_book_available_copies CHECK (available_copies >= 0)`
 - `CONSTRAINT CK_library_book_available_lte_total CHECK (available_copies <= total_copies)`
+- `CONSTRAINT CK_library_book_publication_year CHECK`
 - `CONSTRAINT FK_library_book_school FOREIGN KEY (school_id)`
 - `CONSTRAINT FK_library_book_branch FOREIGN KEY (school_id, branch_id)`
 - `CONSTRAINT FK_library_book_created_by FOREIGN KEY (created_by)`
@@ -447,6 +456,9 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 **Indexes**
 
 - `IX_library_book_branch_search`
+- `IX_library_book_isbn`
+- `IX_library_book_location`
+- `IX_library_book_publisher_year`
 
 ### `library_schema.library_book_borrow`
 
@@ -598,6 +610,8 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 | `title` | `NVARCHAR(200)` | NOT NULL |  |
 | `description` | `NVARCHAR(MAX)` | NULL |  |
 | `target_audience` | `NVARCHAR(100)` | NOT NULL |  |
+| `venue` | `NVARCHAR(200)` | NULL |  |
+| `priority_level` | `NVARCHAR(20)` | NOT NULL |  |
 | `registration_url` | `NVARCHAR(2048)` | NULL |  |
 | `start_date` | `DATE` | NULL |  |
 | `end_date` | `DATE` | NULL |  |
@@ -613,6 +627,7 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 
 - `CONSTRAINT PK_announcement PRIMARY KEY CLUSTERED (announcement_id)`
 - `CONSTRAINT CK_announcement_type CHECK`
+- `CONSTRAINT CK_announcement_priority_level CHECK`
 - `CONSTRAINT CK_announcement_sub_category CHECK`
 - `CONSTRAINT CK_announcement_registration_url CHECK`
 - `CONSTRAINT CK_announcement_status CHECK`
@@ -630,6 +645,8 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 - `IX_announcement_type_date`
 - `IX_announcement_academic_year`
 - `IX_announcement_type_sub_category`
+- `IX_announcement_branch_venue`
+- `IX_announcement_branch_priority_publish`
 
 ### `management_schema.branch`
 
@@ -659,6 +676,7 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 
 **Indexes**
 
+- `UQ_branch_school_scope`
 - `UQ_branch_school_scope`
 
 ### `management_schema.class_subject`
@@ -698,6 +716,46 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 - `IX_class_subject_class_active`
 - `IX_class_subject_subject_active`
 
+### `management_schema.department`
+
+- **Migration:** `003_management.sql`
+- **Purpose:** Institutional master data required by student_schema.student foreign keys
+
+| Column | Type | Null | Notes |
+|--------|------|------|-------|
+| `role_department_id` | `BIGINT` | NOT NULL |  |
+| `school_id` | `BIGINT` | NOT NULL | School scope FK |
+| `branch_id` | `BIGINT` | NULL | Branch scope FK |
+| `role_department_code` | `NVARCHAR(30)` | NOT NULL |  |
+| `role_department_name` | `NVARCHAR(150)` | NOT NULL |  |
+| `role` | `NVARCHAR(100)` | NOT NULL |  |
+| `is_active` | `BIT` | NOT NULL | Soft active flag |
+| `created_at` | `DATETIME2(0)` | NOT NULL | Record created (UTC) |
+| `created_by` | `BIGINT` | NULL | User who created |
+| `updated_at` | `DATETIME2(0)` | NOT NULL | Record last updated (UTC) |
+| `updated_by` | `BIGINT` | NULL | User who last updated |
+| `row_version` | `ROWVERSION` | NOT NULL | Concurrency token |
+
+**Constraints**
+
+- `CONSTRAINT PK_department PRIMARY KEY CLUSTERED (role_department_id)`
+- `CONSTRAINT UQ_department_school_code UNIQUE NONCLUSTERED (school_id, role_department_code)`
+- `CONSTRAINT UQ_department_branch_name UNIQUE NONCLUSTERED (school_id, branch_id, role_department_name)`
+- `CONSTRAINT UQ_department_school_scope UNIQUE NONCLUSTERED (school_id, role_department_id)`
+- `CONSTRAINT UQ_department_branch_scope UNIQUE NONCLUSTERED (school_id, branch_id, role_department_id)`
+- `CONSTRAINT CK_department_code_upper CHECK`
+- `CONSTRAINT CK_department_name_not_blank CHECK (LEN(LTRIM(RTRIM(role_department_name))) > 0)`
+- `CONSTRAINT CK_department_role_not_blank CHECK (LEN(LTRIM(RTRIM(role))) > 0)`
+- `CONSTRAINT FK_department_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id)`
+- `CONSTRAINT FK_department_branch FOREIGN KEY (branch_id) REFERENCES management_schema.branch (branch_id)`
+- `CONSTRAINT FK_department_branch_scope FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id)`
+- `CONSTRAINT FK_department_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id)`
+- `CONSTRAINT FK_department_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)`
+
+**Indexes**
+
+- `IX_department_scope_active`
+
 ### `management_schema.exam`
 
 - **Migration:** `017_exam.sql`
@@ -716,6 +774,8 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 | `start_date` | `DATE` | NOT NULL |  |
 | `end_date` | `DATE` | NOT NULL |  |
 | `status` | `NVARCHAR(20)` | NOT NULL |  |
+| `current_stage` | `NVARCHAR(30)` | NOT NULL |  |
+| `stage_updated_at` | `DATETIME2(0)` | NULL |  |
 | `is_active` | `BIT` | NOT NULL | Soft active flag |
 | `created_at` | `DATETIME2(0)` | NOT NULL | Record created (UTC) |
 | `created_by` | `BIGINT` | NOT NULL | User who created |
@@ -729,6 +789,7 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 - `CONSTRAINT UQ_exam_section_name UNIQUE NONCLUSTERED`
 - `CONSTRAINT CK_exam_date_range CHECK (end_date >= start_date)`
 - `CONSTRAINT CK_exam_status CHECK`
+- `CONSTRAINT CK_exam_current_stage CHECK`
 - `CONSTRAINT FK_exam_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id)`
 - `CONSTRAINT FK_exam_branch FOREIGN KEY (branch_id) REFERENCES management_schema.branch (branch_id)`
 - `CONSTRAINT FK_exam_academic_year FOREIGN KEY (academic_year_id) REFERENCES management_schema.academic_year (academic_year_id)`
@@ -740,6 +801,7 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 **Indexes**
 
 - `IX_exam_academic_scope_status`
+- `IX_exam_academic_stage`
 - `IX_exam_category_scope`
 
 ### `management_schema.exam_schedule`
@@ -763,8 +825,9 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 | `end_time` | `TIME(0)` | NOT NULL |  |
 | `max_marks` | `DECIMAL(6, 2)` | NOT NULL |  |
 | `pass_marks` | `DECIMAL(6, 2)` | NULL |  |
-| `evaluation_start_date` | `DATE` | NULL | Paper evaluation start date by teachers (>= exam_date) |
-| `evaluation_end_date` | `DATE` | NULL | Deadline for paper evaluation (>= evaluation_start_date) |
+| `evaluation_start_date` | `DATE` | NULL |  |
+| `evaluation_end_date` | `DATE` | NULL |  |
+| `evaluated_by` | `BIGINT` | NULL |  |
 | `status` | `NVARCHAR(20)` | NOT NULL |  |
 | `is_active` | `BIT` | NOT NULL | Soft active flag |
 | `created_at` | `DATETIME2(0)` | NOT NULL | Record created (UTC) |
@@ -780,9 +843,9 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 - `CONSTRAINT CK_exam_schedule_time CHECK (end_time > start_time)`
 - `CONSTRAINT CK_exam_schedule_max_marks CHECK (max_marks > 0)`
 - `CONSTRAINT CK_exam_schedule_pass_marks CHECK`
+- `CONSTRAINT CK_exam_schedule_evaluation_dates CHECK`
+- `CONSTRAINT CK_exam_schedule_evaluation_start_date CHECK`
 - `CONSTRAINT CK_exam_schedule_status CHECK`
-- `CONSTRAINT CK_exam_schedule_evaluation_dates CHECK (evaluation_end_date IS NULL OR evaluation_start_date IS NULL OR evaluation_end_date >= evaluation_start_date)`
-- `CONSTRAINT CK_exam_schedule_evaluation_start_date CHECK (evaluation_start_date IS NULL OR evaluation_start_date >= exam_date)`
 - `CONSTRAINT FK_exam_schedule_exam FOREIGN KEY (exam_id) REFERENCES management_schema.exam (exam_id)`
 - `CONSTRAINT FK_exam_schedule_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id)`
 - `CONSTRAINT FK_exam_schedule_branch FOREIGN KEY (branch_id) REFERENCES management_schema.branch (branch_id)`
@@ -791,6 +854,7 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 - `CONSTRAINT FK_exam_schedule_section FOREIGN KEY (section_id) REFERENCES management_schema.section (section_id)`
 - `CONSTRAINT FK_exam_schedule_subject FOREIGN KEY (subject_id) REFERENCES management_schema.subject (subject_id)`
 - `CONSTRAINT FK_exam_schedule_teacher FOREIGN KEY (teacher_id) REFERENCES teachers_schema.teacher (teacher_id)`
+- `CONSTRAINT FK_exam_schedule_evaluated_by FOREIGN KEY (evaluated_by) REFERENCES teachers_schema.teacher (teacher_id)`
 - `CONSTRAINT FK_exam_schedule_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id)`
 - `CONSTRAINT FK_exam_schedule_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)`
 
@@ -800,6 +864,7 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 - `IX_exam_schedule_teacher_date`
 - `IX_exam_schedule_exam_date`
 - `IX_exam_schedule_teacher_evaluation`
+- `IX_exam_schedule_evaluated_by`
 
 ### `management_schema.grievance_department`
 
@@ -868,6 +933,68 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 - `IX_holiday_branch_year_dates`
 - `IX_holiday_branch_type_date`
 
+### `management_schema.management_staff`
+
+- **Migration:** `003_management.sql`
+- **Purpose:** Institutional master data required by student_schema.student foreign keys
+
+| Column | Type | Null | Notes |
+|--------|------|------|-------|
+| `management_staff_id` | `BIGINT` | NOT NULL |  |
+| `user_id` | `BIGINT` | NULL | User FK |
+| `school_id` | `BIGINT` | NOT NULL | School scope FK |
+| `branch_id` | `BIGINT` | NULL | Branch scope FK |
+| `role_department_id` | `BIGINT` | NOT NULL |  |
+| `role_name` | `NVARCHAR(50)` | NOT NULL |  |
+| `employee_code` | `NVARCHAR(50)` | NOT NULL |  |
+| `first_name` | `NVARCHAR(100)` | NOT NULL |  |
+| `middle_name` | `NVARCHAR(100)` | NULL |  |
+| `last_name` | `NVARCHAR(100)` | NULL |  |
+| `designation` | `NVARCHAR(100)` | NOT NULL |  |
+| `department` | `NVARCHAR(100)` | NULL |  |
+| `email_address` | `NVARCHAR(254)` | NULL |  |
+| `mobile_number` | `NVARCHAR(20)` | NULL |  |
+| `emergency_contact` | `NVARCHAR(20)` | NULL |  |
+| `gender` | `NVARCHAR(20)` | NULL |  |
+| `date_of_birth` | `DATE` | NULL |  |
+| `date_of_joining` | `DATE` | NULL |  |
+| `qualification` | `NVARCHAR(200)` | NULL |  |
+| `address_line_1` | `NVARCHAR(200)` | NULL |  |
+| `city` | `NVARCHAR(100)` | NULL |  |
+| `state` | `NVARCHAR(100)` | NULL |  |
+| `postal_code` | `NVARCHAR(20)` | NULL |  |
+| `office_room_number` | `NVARCHAR(50)` | NULL |  |
+| `status` | `NVARCHAR(20)` | NOT NULL |  |
+| `is_active` | `BIT` | NOT NULL | Soft active flag |
+| `created_at` | `DATETIME2(0)` | NOT NULL | Record created (UTC) |
+| `created_by` | `BIGINT` | NULL | User who created |
+| `updated_at` | `DATETIME2(0)` | NOT NULL | Record last updated (UTC) |
+| `updated_by` | `BIGINT` | NULL | User who last updated |
+| `row_version` | `ROWVERSION` | NOT NULL | Concurrency token |
+
+**Constraints**
+
+- `CONSTRAINT PK_management_staff PRIMARY KEY CLUSTERED (management_staff_id)`
+- `CONSTRAINT UQ_management_staff_school_employee_code UNIQUE NONCLUSTERED (school_id, employee_code)`
+- `CONSTRAINT UQ_management_staff_user_id UNIQUE NONCLUSTERED (user_id)`
+- `CONSTRAINT CK_management_staff_status CHECK`
+- `CONSTRAINT CK_management_staff_gender CHECK`
+- `CONSTRAINT CK_management_staff_role CHECK`
+- `CONSTRAINT FK_management_staff_user FOREIGN KEY (user_id) REFERENCES security_schema.users (user_id)`
+- `CONSTRAINT FK_management_staff_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id)`
+- `CONSTRAINT FK_management_staff_branch FOREIGN KEY (branch_id) REFERENCES management_schema.branch (branch_id)`
+- `CONSTRAINT FK_management_staff_role_department FOREIGN KEY (role_department_id) REFERENCES management_schema.department (role_department_id)`
+- `CONSTRAINT FK_management_staff_role_department_scope FOREIGN KEY (school_id, role_department_id) REFERENCES management_schema.department (school_id, role_department_id)`
+- `CONSTRAINT FK_management_staff_role_department_branch_scope FOREIGN KEY (school_id, branch_id, role_department_id) REFERENCES management_schema.department (school_id, branch_id, role_department_id)`
+- `CONSTRAINT FK_management_staff_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id)`
+- `CONSTRAINT FK_management_staff_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)`
+
+**Indexes**
+
+- `IX_management_staff_role_department_active`
+- `IX_management_staff_scope_role`
+- `IX_management_staff_email`
+
 ### `management_schema.school`
 
 - **Migration:** `003_management.sql`
@@ -901,6 +1028,7 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 |--------|------|------|-------|
 | `class_id` | `BIGINT` | NOT NULL | Class FK |
 | `school_id` | `BIGINT` | NOT NULL | School scope FK |
+| `branch_id` | `BIGINT` | NOT NULL | Branch scope FK |
 | `class_name` | `NVARCHAR(150)` | NOT NULL |  |
 | `display_order` | `INT` | NULL |  |
 | `is_active` | `BIT` | NOT NULL | Soft active flag |
@@ -913,14 +1041,18 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 **Constraints**
 
 - `CONSTRAINT PK_school_class PRIMARY KEY CLUSTERED (class_id)`
-- `CONSTRAINT UQ_school_class_school_name UNIQUE NONCLUSTERED (school_id, class_name)`
+- `CONSTRAINT UQ_school_class_branch_name UNIQUE NONCLUSTERED (school_id, branch_id, class_name)`
 - `CONSTRAINT FK_school_class_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id)`
+- `CONSTRAINT FK_school_class_branch FOREIGN KEY (branch_id) REFERENCES management_schema.branch (branch_id)`
+- `CONSTRAINT FK_school_class_branch_scope FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id)`
 - `CONSTRAINT FK_school_class_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id)`
 - `CONSTRAINT FK_school_class_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)`
 
 **Indexes**
 
 - `UQ_school_class_school_scope`
+- `UQ_school_class_branch_scope`
+- `IX_school_class_branch_active`
 
 ### `management_schema.section`
 
@@ -932,6 +1064,8 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 | `section_id` | `BIGINT` | NOT NULL | Section FK |
 | `class_id` | `BIGINT` | NOT NULL | Class FK |
 | `section_name` | `NVARCHAR(50)` | NOT NULL |  |
+| `room_number` | `NVARCHAR(50)` | NULL |  |
+| `capacity` | `INT` | NOT NULL |  |
 | `is_active` | `BIT` | NOT NULL | Soft active flag |
 | `created_at` | `DATETIME2(0)` | NOT NULL | Record created (UTC) |
 | `created_by` | `BIGINT` | NULL | User who created |
@@ -943,12 +1077,14 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 
 - `CONSTRAINT PK_section PRIMARY KEY CLUSTERED (section_id)`
 - `CONSTRAINT UQ_section_class_name UNIQUE NONCLUSTERED (class_id, section_name)`
+- `CONSTRAINT CK_section_capacity CHECK (capacity > 0 AND capacity <= 150)`
 - `CONSTRAINT FK_section_class FOREIGN KEY (class_id) REFERENCES management_schema.school_class (class_id)`
 - `CONSTRAINT FK_section_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id)`
 - `CONSTRAINT FK_section_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)`
 
 **Indexes**
 
+- `IX_section_room_number`
 - `UQ_section_class_scope`
 
 ### `management_schema.subject`
@@ -976,6 +1112,51 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 - `CONSTRAINT FK_subject_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id)`
 - `CONSTRAINT FK_subject_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id)`
 - `CONSTRAINT FK_subject_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)`
+
+### `management_schema.subject_department`
+
+- **Migration:** `003_management.sql`
+- **Purpose:** Institutional master data required by student_schema.student foreign keys
+
+| Column | Type | Null | Notes |
+|--------|------|------|-------|
+| `subject_department_id` | `BIGINT` | NOT NULL |  |
+| `school_id` | `BIGINT` | NOT NULL | School scope FK |
+| `branch_id` | `BIGINT` | NOT NULL | Branch scope FK |
+| `subject_id` | `BIGINT` | NOT NULL | Subject FK |
+| `subject_department_code` | `NVARCHAR(50)` | NOT NULL |  |
+| `subject_department_name` | `NVARCHAR(150)` | NOT NULL |  |
+| `hod_teacher_id` | `BIGINT` | NULL |  |
+| `hod_user_id` | `BIGINT` | NULL |  |
+| `teacher_ids` | `NVARCHAR(MAX)` | NULL |  |
+| `user_ids` | `NVARCHAR(MAX)` | NULL |  |
+| `teacher_names` | `NVARCHAR(MAX)` | NULL |  |
+| `is_active` | `BIT` | NOT NULL | Soft active flag |
+| `created_at` | `DATETIME2(0)` | NOT NULL | Record created (UTC) |
+| `created_by` | `BIGINT` | NULL | User who created |
+| `updated_at` | `DATETIME2(0)` | NOT NULL | Record last updated (UTC) |
+| `updated_by` | `BIGINT` | NULL | User who last updated |
+| `row_version` | `ROWVERSION` | NOT NULL | Concurrency token |
+
+**Constraints**
+
+- `CONSTRAINT PK_subject_department PRIMARY KEY CLUSTERED (subject_department_id)`
+- `CONSTRAINT UQ_subject_department_scope UNIQUE NONCLUSTERED (school_id, branch_id, subject_id)`
+- `CONSTRAINT UQ_subject_department_branch_code UNIQUE NONCLUSTERED (school_id, branch_id, subject_department_code)`
+- `CONSTRAINT FK_subject_department_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id)`
+- `CONSTRAINT FK_subject_department_branch FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id)`
+- `CONSTRAINT FK_subject_department_subject FOREIGN KEY (subject_id) REFERENCES management_schema.subject (subject_id)`
+- `CONSTRAINT FK_subject_department_hod_user FOREIGN KEY (hod_user_id) REFERENCES security_schema.users (user_id)`
+- `CONSTRAINT FK_subject_department_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id)`
+- `CONSTRAINT FK_subject_department_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)`
+- `CONSTRAINT CK_subject_department_teacher_ids_json CHECK (teacher_ids IS NULL OR ISJSON(teacher_ids) = 1)`
+- `CONSTRAINT CK_subject_department_user_ids_json CHECK (user_ids IS NULL OR ISJSON(user_ids) = 1)`
+- `CONSTRAINT CK_subject_department_teacher_names_json CHECK (teacher_names IS NULL OR ISJSON(teacher_names) = 1)`
+
+**Indexes**
+
+- `IX_subject_department_branch_active`
+- `IX_subject_department_subject_active`
 
 ### `management_schema.timetable`
 
@@ -1124,6 +1305,9 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 | `failed_login_count` | `INT` | NOT NULL |  |
 | `locked_until` | `DATETIME2(0)` | NULL |  |
 | `last_login_at` | `DATETIME2(0)` | NULL |  |
+| `registration_step` | `NVARCHAR(30)` | NOT NULL |  |
+| `registration_status` | `NVARCHAR(30)` | NOT NULL |  |
+| `registration_completed_at` | `DATETIME2(0)` | NULL |  |
 | `created_at` | `DATETIME2(0)` | NOT NULL | Record created (UTC) |
 | `created_by` | `BIGINT` | NULL | User who created |
 | `updated_at` | `DATETIME2(0)` | NOT NULL | Record last updated (UTC) |
@@ -1135,10 +1319,13 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 - `CONSTRAINT PK_users PRIMARY KEY CLUSTERED (user_id)`
 - `CONSTRAINT UQ_users_email_address UNIQUE NONCLUSTERED (email_address)`
 - `CONSTRAINT CK_users_failed_login CHECK (failed_login_count >= 0)`
+- `CONSTRAINT CK_users_registration_step CHECK (registration_step IN (N'APPLIED', N'DOCUMENT_VERIFICATION', N'ENROLLED'))`
+- `CONSTRAINT CK_users_registration_status CHECK (registration_status IN (N'IN_PROGRESS', N'COMPLETED', N'REJECTED', N'CANCELLED'))`
 
 **Indexes**
 
 - `IX_users_user_type_active`
+- `IX_users_registration`
 
 ## `sports_schema`
 
@@ -1440,6 +1627,7 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 | `user_id` | `BIGINT` | NULL | User FK |
 | `school_id` | `BIGINT` | NOT NULL | School scope FK |
 | `branch_id` | `BIGINT` | NOT NULL | Branch scope FK |
+| `role_department_id` | `BIGINT` | NOT NULL |  |
 | `academic_year_id` | `BIGINT` | NOT NULL | Academic year FK |
 | `class_id` | `BIGINT` | NOT NULL | Class FK |
 | `section_id` | `BIGINT` | NOT NULL | Section FK |
@@ -1460,14 +1648,15 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 | `status_effective_date` | `DATE` | NULL |  |
 | `mobile_number` | `NVARCHAR(20)` | NULL |  |
 | `email_address` | `NVARCHAR(254)` | NULL |  |
-| `address_line_1` | `NVARCHAR(200)` | NULL |  |
-| `address_line_2` | `NVARCHAR(200)` | NULL |  |
+| `temporary_address_line_1` | `NVARCHAR(200)` | NULL |  |
+| `permanent_address_line_1` | `NVARCHAR(200)` | NULL |  |
 | `landmark` | `NVARCHAR(150)` | NULL |  |
 | `city` | `NVARCHAR(100)` | NULL |  |
 | `district` | `NVARCHAR(100)` | NULL |  |
 | `state` | `NVARCHAR(100)` | NULL |  |
 | `postal_code` | `NVARCHAR(20)` | NULL |  |
 | `country` | `NVARCHAR(100)` | NULL |  |
+| `identification_marks` | `NVARCHAR(MAX)` | NULL |  |
 | `is_active` | `BIT` | NOT NULL | Soft active flag |
 | `created_at` | `DATETIME2(0)` | NOT NULL | Record created (UTC) |
 | `created_by` | `BIGINT` | NOT NULL | User who created |
@@ -1484,14 +1673,18 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 - `CONSTRAINT FK_student_user FOREIGN KEY (user_id) REFERENCES security_schema.users (user_id)`
 - `CONSTRAINT FK_student_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id)`
 - `CONSTRAINT FK_student_branch_scope FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id)`
+- `CONSTRAINT FK_student_role_department FOREIGN KEY (role_department_id) REFERENCES management_schema.department (role_department_id)`
+- `CONSTRAINT FK_student_role_department_branch_scope FOREIGN KEY (school_id, branch_id, role_department_id) REFERENCES management_schema.department (school_id, branch_id, role_department_id)`
 - `CONSTRAINT FK_student_academic_year_scope FOREIGN KEY (school_id, academic_year_id) REFERENCES management_schema.academic_year (school_id, academic_year_id)`
 - `CONSTRAINT FK_student_class_scope FOREIGN KEY (school_id, class_id) REFERENCES management_schema.school_class (school_id, class_id)`
 - `CONSTRAINT FK_student_section_scope FOREIGN KEY (class_id, section_id) REFERENCES management_schema.section (class_id, section_id)`
 - `CONSTRAINT FK_student_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id)`
 - `CONSTRAINT FK_student_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)`
+- `CONSTRAINT CK_student_identification_marks_json CHECK (identification_marks IS NULL OR ISJSON(identification_marks) = 1)`
 
 **Indexes**
 
+- `IX_student_role_department`
 - `IX_student_academic_scope`
 - `IX_student_branch_status`
 - `IX_student_name`
@@ -1827,6 +2020,55 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 
 - `IX_student_leave_status_history_leave`
 
+### `student_schema.student_medical`
+
+- **Migration:** `005_student.sql`
+- **Purpose:** Student master identity, current academic placement, and guardians
+
+| Column | Type | Null | Notes |
+|--------|------|------|-------|
+| `medical_id` | `BIGINT` | NOT NULL |  |
+| `student_id` | `BIGINT` | NOT NULL | Student FK |
+| `blood_group` | `NVARCHAR(10)` | NULL |  |
+| `chronic_conditions` | `NVARCHAR(500)` | NULL |  |
+| `regular_medications` | `NVARCHAR(500)` | NULL |  |
+| `medication_dosage` | `NVARCHAR(300)` | NULL |  |
+| `allergies` | `NVARCHAR(500)` | NULL |  |
+| `allergy_severity` | `NVARCHAR(30)` | NULL |  |
+| `reaction_symptoms` | `NVARCHAR(500)` | NULL |  |
+| `alert_severity` | `NVARCHAR(30)` | NOT NULL |  |
+| `emergency_action_protocol` | `NVARCHAR(1000)` | NULL |  |
+| `dietary_restrictions` | `NVARCHAR(500)` | NULL |  |
+| `doctor_name` | `NVARCHAR(150)` | NULL |  |
+| `doctor_phone` | `NVARCHAR(20)` | NULL |  |
+| `clinic_name` | `NVARCHAR(200)` | NULL |  |
+| `insurance_provider` | `NVARCHAR(150)` | NULL |  |
+| `insurance_policy_number` | `NVARCHAR(100)` | NULL |  |
+| `insurance_verification_status` | `NVARCHAR(30)` | NOT NULL |  |
+| `is_active` | `BIT` | NOT NULL | Soft active flag |
+| `created_at` | `DATETIME2(0)` | NOT NULL | Record created (UTC) |
+| `created_by` | `BIGINT` | NULL | User who created |
+| `updated_at` | `DATETIME2(0)` | NOT NULL | Record last updated (UTC) |
+| `updated_by` | `BIGINT` | NULL | User who last updated |
+| `row_version` | `ROWVERSION` | NOT NULL | Concurrency token |
+
+**Constraints**
+
+- `CONSTRAINT PK_student_medical PRIMARY KEY CLUSTERED (medical_id)`
+- `CONSTRAINT UQ_student_medical_student UNIQUE NONCLUSTERED (student_id)`
+- `CONSTRAINT FK_student_medical_student FOREIGN KEY (student_id) REFERENCES student_schema.student (student_id)`
+- `CONSTRAINT FK_student_medical_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id)`
+- `CONSTRAINT FK_student_medical_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)`
+- `CONSTRAINT CK_student_medical_blood_group CHECK`
+- `CONSTRAINT CK_student_medical_allergy_severity CHECK`
+- `CONSTRAINT CK_student_medical_alert_severity CHECK`
+- `CONSTRAINT CK_student_medical_insurance_status CHECK`
+
+**Indexes**
+
+- `IX_student_medical_alert_severity`
+- `IX_student_medical_insurance_status`
+
 ### `student_schema.student_personality_development`
 
 - **Migration:** `022_personal_development.sql`
@@ -1950,6 +2192,10 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 | `assessment_type` | `NVARCHAR(50)` | NOT NULL |  |
 | `assessment_date` | `DATE` | NOT NULL |  |
 | `max_marks` | `DECIMAL(6, 2)` | NOT NULL |  |
+| `chapter_ids` | `NVARCHAR(MAX)` | NULL |  |
+| `chapter_names` | `NVARCHAR(MAX)` | NULL |  |
+| `topic_ids` | `NVARCHAR(MAX)` | NULL |  |
+| `topic_names` | `NVARCHAR(MAX)` | NULL |  |
 | `is_active` | `BIT` | NOT NULL | Soft active flag |
 | `created_at` | `DATETIME2(0)` | NOT NULL | Record created (UTC) |
 | `created_by` | `BIGINT` | NOT NULL | User who created |
@@ -1961,6 +2207,10 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 
 - `CONSTRAINT PK_assessment PRIMARY KEY CLUSTERED (assessment_id)`
 - `CONSTRAINT CK_assessment_type CHECK`
+- `CONSTRAINT CK_assessment_chapter_ids_json CHECK`
+- `CONSTRAINT CK_assessment_chapter_names_json CHECK`
+- `CONSTRAINT CK_assessment_topic_ids_json CHECK`
+- `CONSTRAINT CK_assessment_topic_names_json CHECK`
 - `CONSTRAINT CK_assessment_max_marks CHECK (max_marks > 0)`
 - `CONSTRAINT FK_assessment_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id)`
 - `CONSTRAINT FK_assessment_academic_year_scope FOREIGN KEY (school_id, academic_year_id)`
@@ -2083,6 +2333,8 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 | `school_id` | `BIGINT` | NOT NULL | School scope FK |
 | `branch_id` | `BIGINT` | NOT NULL | Branch scope FK |
 | `subject_id` | `BIGINT` | NULL | Subject FK |
+| `subject_department_id` | `BIGINT` | NULL |  |
+| `role_department_id` | `BIGINT` | NOT NULL |  |
 | `designation` | `VARCHAR(100)` | NOT NULL |  |
 | `employee_code` | `NVARCHAR(50)` | NOT NULL |  |
 | `first_name` | `NVARCHAR(100)` | NOT NULL |  |
@@ -2108,12 +2360,17 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 - `CONSTRAINT FK_teacher_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id)`
 - `CONSTRAINT FK_teacher_branch_scope FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id)`
 - `CONSTRAINT FK_teacher_subject FOREIGN KEY (subject_id) REFERENCES management_schema.subject (subject_id)`
+- `CONSTRAINT FK_teacher_subject_department FOREIGN KEY (subject_department_id) REFERENCES management_schema.subject_department (subject_department_id)`
+- `CONSTRAINT FK_teacher_role_department FOREIGN KEY (role_department_id) REFERENCES management_schema.department (role_department_id)`
+- `CONSTRAINT FK_teacher_role_department_branch_scope FOREIGN KEY (school_id, branch_id, role_department_id) REFERENCES management_schema.department (school_id, branch_id, role_department_id)`
 - `CONSTRAINT FK_teacher_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id)`
 - `CONSTRAINT FK_teacher_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)`
 
 **Indexes**
 
 - `IX_teacher_school_branch_active`
+- `IX_teacher_role_department`
+- `IX_teacher_subject_department`
 - `IX_teacher_subject_active`
 
 ### `teachers_schema.teacher_attendance`
@@ -2383,6 +2640,8 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 | `class_subject_id` | `BIGINT` | NOT NULL |  |
 | `subject_id` | `BIGINT` | NOT NULL | Subject FK |
 | `teacher_id` | `BIGINT` | NOT NULL | Teacher FK |
+| `effective_from` | `DATE` | NOT NULL |  |
+| `effective_to` | `DATE` | NULL |  |
 | `is_active` | `BIT` | NOT NULL | Soft active flag |
 | `created_at` | `DATETIME2(0)` | NOT NULL | Record created (UTC) |
 | `created_by` | `BIGINT` | NOT NULL | User who created |
@@ -2393,7 +2652,7 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 **Constraints**
 
 - `CONSTRAINT PK_teacher_subject_assignment PRIMARY KEY CLUSTERED (teacher_subject_assignment_id)`
-- `CONSTRAINT UQ_teacher_subject_assignment_scope UNIQUE NONCLUSTERED`
+- `CONSTRAINT CK_teacher_subject_assignment_dates CHECK (effective_to IS NULL OR effective_to >= effective_from)`
 - `CONSTRAINT FK_teacher_subject_assignment_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id)`
 - `CONSTRAINT FK_teacher_subject_assignment_branch_scope FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id)`
 - `CONSTRAINT FK_teacher_subject_assignment_academic_year_scope FOREIGN KEY (school_id, academic_year_id) REFERENCES management_schema.academic_year (school_id, academic_year_id)`
@@ -2407,12 +2666,14 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 
 **Indexes**
 
+- `UX_teacher_subject_assignment_active_scope`
+- `IX_teacher_subject_assignment_dates`
 - `IX_teacher_subject_assignment_teacher_active`
 - `IX_teacher_subject_assignment_section_active`
 
 ## Appendix: SQL vs MongoDB vs Redis vs Blob
 
-### SQL Server (52 tables)
+### SQL Server (56 tables)
 
 Core ERP: students, teachers, masters, timetable, attendance, exams, assignments, homework, fees, receipts, library, transport, security (auth), leave, grievance, announcements.
 

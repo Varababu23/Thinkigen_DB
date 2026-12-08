@@ -113,7 +113,7 @@ def test_exam_stage_details_view_serialization():
         "branch_id": 1,
         "academic_year_id": 1,
         "class_id": 1,
-        "class_name": "Class 1 - Central",
+        "class_name": "Class 1",
         "section_id": 1,
         "section_name": "A",
         "exam_name": "Mid Term Assessment 2026",

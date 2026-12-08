@@ -108,7 +108,7 @@ def test_section_room_utilization_view():
     view = SectionRoomUtilizationView(
         section_id=11,
         class_id=6,
-        class_name="Class 6 - Central",
+        class_name="Class 6",
         section_name="A",
         room_number="201",
         capacity=40,

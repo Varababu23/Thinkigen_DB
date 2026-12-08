@@ -48,6 +48,9 @@ IF OBJECT_ID(N'management_schema.exam', N'U') IS NULL
 IF OBJECT_ID(N'teachers_schema.teacher', N'U') IS NULL
     THROW 50004, N'Required table teachers_schema.teacher does not exist.', 1;
 
+IF OBJECT_ID(N'student_schema.exam_result', N'U') IS NULL
+    THROW 50005, N'Required table student_schema.exam_result does not exist.', 1;
+
 PRINT N'Prerequisites verified successfully.';
 GO
 
@@ -119,14 +122,27 @@ BEGIN TRY
     FROM management_schema.exam_schedule es
     INNER JOIN management_schema.exam e
         ON e.exam_id = es.exam_id
-    LEFT JOIN teachers_schema.teacher_subject_assignment tsa
-        ON tsa.section_id = es.section_id
-       AND tsa.subject_id = es.subject_id
-       AND tsa.is_active = 1
+    OUTER APPLY (
+        SELECT TOP 1 tsa.teacher_id
+        FROM teachers_schema.teacher_subject_assignment tsa
+        WHERE tsa.school_id = es.school_id
+          AND tsa.branch_id = es.branch_id
+          AND tsa.academic_year_id = es.academic_year_id
+          AND tsa.section_id = es.section_id
+          AND tsa.subject_id = es.subject_id
+          AND tsa.is_active = 1
+        ORDER BY tsa.teacher_subject_assignment_id DESC
+    ) tsa
     WHERE es.evaluated_by IS NULL
       AND (
           es.status = N'COMPLETED'
           OR e.current_stage IN (N'EVALUATION', N'PUBLISHED_RESULTS')
+          OR EXISTS (
+              SELECT 1
+              FROM student_schema.exam_result er
+              WHERE er.exam_schedule_id = es.exam_schedule_id
+                AND er.is_active = 1
+          )
       );
 
     DECLARE @BackfilledCount INT = @@ROWCOUNT;
@@ -190,7 +206,7 @@ IF EXISTS (
 )
     THROW 50013, N'ASSERTION FAILED: Orphan evaluated_by teacher_id values found.', 1;
 
--- Assertion 5: Zero COMPLETED / evaluation-stage rows missing evaluated_by
+-- Assertion 5: Zero COMPLETED / evaluation-stage / result-bearing rows missing evaluated_by
 IF EXISTS (
     SELECT 1
     FROM management_schema.exam_schedule es
@@ -199,9 +215,40 @@ IF EXISTS (
       AND (
           es.status = N'COMPLETED'
           OR e.current_stage IN (N'EVALUATION', N'PUBLISHED_RESULTS')
+          OR EXISTS (
+              SELECT 1
+              FROM student_schema.exam_result er
+              WHERE er.exam_schedule_id = es.exam_schedule_id
+                AND er.is_active = 1
+          )
       )
 )
-    THROW 50014, N'ASSERTION FAILED: Found COMPLETED or evaluation-stage exam_schedule rows with evaluated_by IS NULL.', 1;
+    THROW 50014, N'ASSERTION FAILED: Found COMPLETED, evaluation-stage, or result-bearing exam_schedule rows with evaluated_by IS NULL.', 1;
+
+-- Assertion 6: Zero active exam_result rows linked to an exam_schedule missing evaluated_by
+IF EXISTS (
+    SELECT 1
+    FROM student_schema.exam_result er
+    INNER JOIN management_schema.exam_schedule es
+        ON es.exam_schedule_id = er.exam_schedule_id
+    WHERE er.is_active = 1
+      AND es.evaluated_by IS NULL
+)
+    THROW 50015, N'ASSERTION FAILED: Found active exam_result rows whose parent exam_schedule has evaluated_by IS NULL.', 1;
+
+-- Assertion 7: Zero exam_result rows with scope mismatch against parent exam_schedule
+IF EXISTS (
+    SELECT 1
+    FROM student_schema.exam_result er
+    INNER JOIN management_schema.exam_schedule es
+        ON es.exam_schedule_id = er.exam_schedule_id
+    WHERE er.school_id <> es.school_id
+       OR er.branch_id <> es.branch_id
+       OR er.academic_year_id <> es.academic_year_id
+       OR er.class_id <> es.class_id
+       OR er.section_id <> es.section_id
+)
+    THROW 50016, N'ASSERTION FAILED: Found exam_result rows with school/branch/academic_year/class/section mismatch against parent exam_schedule.', 1;
 
 PRINT N'All verification assertions PASSED.';
 GO
@@ -261,6 +308,20 @@ INNER JOIN management_schema.exam e ON e.exam_id = es.exam_id
 INNER JOIN management_schema.subject sub ON sub.subject_id = es.subject_id
 LEFT JOIN teachers_schema.teacher t ON t.teacher_id = es.evaluated_by
 ORDER BY es.exam_schedule_id;
+
+PRINT N'--------------------------------------------------------------------------------';
+PRINT N'REPORT 4: Exam Schedule vs Exam Result Synchronization Breakdown';
+PRINT N'--------------------------------------------------------------------------------';
+SELECT
+    COUNT(DISTINCT es.exam_schedule_id) AS total_schedules,
+    COUNT(DISTINCT CASE WHEN es.evaluated_by IS NOT NULL THEN es.exam_schedule_id END) AS evaluator_assigned_count,
+    COUNT(er.exam_result_id) AS total_exam_results,
+    SUM(CASE WHEN er.published_at IS NOT NULL THEN 1 ELSE 0 END) AS published_results_count,
+    SUM(CASE WHEN er.exam_result_id IS NOT NULL AND es.evaluated_by IS NULL THEN 1 ELSE 0 END) AS results_missing_evaluator_count
+FROM management_schema.exam_schedule es
+LEFT JOIN student_schema.exam_result er
+    ON er.exam_schedule_id = es.exam_schedule_id
+   AND er.is_active = 1;
 
 PRINT N'================================================================================';
 PRINT N'SCRIPT 058 COMPLETED SUCCESSFULLY';

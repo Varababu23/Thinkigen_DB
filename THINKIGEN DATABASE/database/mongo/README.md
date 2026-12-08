@@ -121,7 +121,7 @@ mongosh Thinkigen database/mongo/scripts/034_query_reference_lesson_plan_documen
 
 | Collection | Purpose |
 |------------|---------|
-| `thinkigen_documents` | Central metadata for SQL-backed module files stored in Azure Blob Storage. Connect and Learning Hub resource collections remain separate. |
+| `thinkigen_documents` | Central metadata for SQL-backed module files stored in AWS S3 (including Student & Admin Documents). Connect and Learning Hub resource collections remain separate. |
 
 See [database/docs/thinkigen-documents.md](../docs/thinkigen-documents.md) for the schema, lifecycle, indexes, samples, and FastAPI workflow.
 
@@ -151,9 +151,8 @@ load("database/mongo/collections/001_student_mission_control_daily.js");
 load("database/mongo/collections/002_student_compass_intelligence_daily.js");
 load("database/mongo/collections/003_student_learning_health_daily.js");
 load("database/mongo/collections/004_class_subject_syllabus.js");
-load("database/mongo/collections/005_learning_resource.js");
-load("database/mongo/collections/006_exam_paper.js");
-load("database/mongo/collections/007_student_learning_progress.js");
+load("database/mongo/collections/005_learning_resource(documets).js");
+load("database/mongo/collections/05_exam_paper.js");
 load("database/mongo/collections/008_connect_conversation.js");
 load("database/mongo/collections/009_connect_meeting.js");
 load("database/mongo/collections/010_connect_community.js");
