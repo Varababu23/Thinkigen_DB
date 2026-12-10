@@ -194,6 +194,7 @@ BEGIN TRY
             tla.teacher_leave_application_id,
             tla.leave_type,
             tla.leave_duration_type,
+            tla.half_day_session,
             tla.status,
             tla.reason,
             ROW_NUMBER() OVER (
@@ -222,6 +223,7 @@ BEGIN TRY
             tal.teacher_leave_application_id,
             tal.leave_type,
             tal.leave_duration_type,
+            tal.half_day_session,
             tal.status AS leave_status,
             tal.reason AS leave_reason,
             ABS(CHECKSUM(t.teacher_id, c.attendance_date)) AS var_seed
@@ -270,8 +272,10 @@ BEGIN TRY
                 WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'FULL_DAY' THEN NULL
                 WHEN b.leave_status = 'PENDING' THEN NULL
                 WHEN b.var_seed % 47 = 0 AND b.leave_status IS NULL THEN NULL
-                -- Half-day leave morning check-in
-                WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN 
+                -- Half-day leave check-in (morning off => works afternoon 12:30; afternoon off => works morning 08:15)
+                WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' AND b.half_day_session = N'FIRST_HALF' THEN
+                    CAST(CONCAT(b.attendance_date, ' 12:30:00') AS DATETIME2(0))
+                WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN
                     CAST(CONCAT(b.attendance_date, ' 08:15:00') AS DATETIME2(0))
                 -- Occasional late arrival (~3% of days, check-in 08:45..08:54)
                 WHEN b.var_seed % 29 = 0 AND b.leave_status IS NULL THEN 
@@ -290,8 +294,10 @@ BEGIN TRY
                 WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'FULL_DAY' THEN NULL
                 WHEN b.leave_status = 'PENDING' THEN NULL
                 WHEN b.var_seed % 47 = 0 AND b.leave_status IS NULL THEN NULL
-                -- Half-day leave checkout at lunch break (12:30:00)
-                WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN 
+                -- Half-day leave checkout (morning off => 16:30; afternoon off => lunch break 12:30)
+                WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' AND b.half_day_session = N'FIRST_HALF' THEN
+                    CAST(CONCAT(b.attendance_date, ' 16:30:00') AS DATETIME2(0))
+                WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN
                     CAST(CONCAT(b.attendance_date, ' 12:30:00') AS DATETIME2(0))
                 -- Approved early departure (~2.5% of days, checkout at 15:30:00)
                 WHEN b.var_seed % 37 = 0 AND b.leave_status IS NULL THEN 
@@ -310,7 +316,7 @@ BEGIN TRY
                 WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'FULL_DAY' THEN 
                     CONCAT(N'Approved Full-Day ', b.leave_type, N' Leave (App #', b.teacher_leave_application_id, N'): ', LEFT(b.leave_reason, 120))
                 WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN 
-                    CONCAT(N'Approved Half-Day ', b.leave_type, N' Leave (App #', b.teacher_leave_application_id, N'): ', LEFT(b.leave_reason, 120))
+                    CONCAT(N'Approved Half-Day (', CASE WHEN b.half_day_session = N'FIRST_HALF' THEN N'First Half' ELSE N'Second Half' END, N') ', b.leave_type, N' Leave (App #', b.teacher_leave_application_id, N'): ', LEFT(b.leave_reason, 120))
                 WHEN b.leave_status = 'PENDING' THEN 
                     CONCAT(N'Unexcused faculty absence; ', b.leave_type, N' leave application #', b.teacher_leave_application_id, N' pending authorization.')
                 WHEN b.leave_status = 'REJECTED' THEN 

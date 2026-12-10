@@ -697,6 +697,18 @@ IF OBJECT_ID(N'teachers_schema.teacher_leave_application', N'U') IS NULL
     INSERT INTO #schema_test_failures (test_name, detail)
     VALUES (N'teacher_leave_application_table', N'teachers_schema.teacher_leave_application table missing');
 
+IF COL_LENGTH(N'teachers_schema.teacher_leave_application', N'half_day_session') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'teacher_leave_application_half_day_session', N'half_day_session column missing on teachers_schema.teacher_leave_application');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.check_constraints
+    WHERE name = N'CK_teacher_leave_application_half_day_session'
+      AND parent_object_id = OBJECT_ID(N'teachers_schema.teacher_leave_application')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'teacher_leave_application_half_day_session_ck', N'CK_teacher_leave_application_half_day_session constraint missing');
+
 IF OBJECT_ID(N'teachers_schema.teacher_grievance', N'U') IS NULL
     INSERT INTO #schema_test_failures (test_name, detail)
     VALUES (N'teacher_grievance_table', N'teachers_schema.teacher_grievance table missing');

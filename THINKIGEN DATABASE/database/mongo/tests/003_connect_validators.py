@@ -143,8 +143,10 @@ def test_post() -> None:
         "post",
         [
             'createCollection("connect_community_post"',
+            "branch_id",
             "uq_connect_community_post_id",
             "ix_connect_community_post_feed",
+            "ix_connect_community_post_scope_feed",
             "object_key",
         ],
     )

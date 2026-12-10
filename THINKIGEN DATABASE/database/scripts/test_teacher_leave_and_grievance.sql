@@ -75,22 +75,37 @@ BEGIN TRY
         THROW 50001, N'Allowance test failed: casual_remaining_days computed column mismatch.', 1;
     PRINT N'  [PASS] 1. Allowance table and computed persisted remaining balance verified.';
 
-    -- 2. Test Leave Application Insert (FULL_DAY)
+    -- 2. Test Leave Application Insert (FULL_DAY + HALF_DAY with half_day_session)
     INSERT INTO teachers_schema.teacher_leave_application
     (
         school_id, branch_id, academic_year_id, teacher_id,
-        leave_type, leave_duration_type, start_date, end_date,
+        leave_type, leave_duration_type, half_day_session, start_date, end_date,
         total_days, reason, status, is_active,
         created_by, updated_by
     )
     VALUES
     (
         @test_school_id, @test_branch_id, @test_academic_year_id, @test_teacher_id,
-        N'CASUAL', N'FULL_DAY', '2026-11-10', '2026-11-11',
+        N'CASUAL', N'FULL_DAY', NULL, '2026-11-10', '2026-11-11',
         2.0, N'Personal work', N'PENDING', 1,
         @test_user_id, @test_user_id
     );
     DECLARE @app_id BIGINT = SCOPE_IDENTITY();
+
+    INSERT INTO teachers_schema.teacher_leave_application
+    (
+        school_id, branch_id, academic_year_id, teacher_id,
+        leave_type, leave_duration_type, half_day_session, start_date, end_date,
+        total_days, reason, status, is_active,
+        created_by, updated_by
+    )
+    VALUES
+    (
+        @test_school_id, @test_branch_id, @test_academic_year_id, @test_teacher_id,
+        N'SICK', N'HALF_DAY', N'FIRST_HALF', '2026-11-15', '2026-11-15',
+        0.5, N'Morning diagnostic visit', N'PENDING', 1,
+        @test_user_id, @test_user_id
+    );
 
     -- 3. Test Leave Status History Insert
     INSERT INTO teachers_schema.teacher_leave_status_history

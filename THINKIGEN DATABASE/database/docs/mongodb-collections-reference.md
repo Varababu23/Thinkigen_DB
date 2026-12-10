@@ -1844,6 +1844,7 @@ db.createCollection("connect_community_join_request", {
 
 - `uq_connect_community_post_id` — `{ post_id: 1 }` [unique]
 - `ix_connect_community_post_feed` — `{ community_id: 1, created_at: -1 }`
+- `ix_connect_community_post_scope_feed` — `{ school_id: 1, branch_id: 1, community_id: 1, created_at: -1 }`
 
 **Validation script**
 

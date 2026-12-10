@@ -274,10 +274,17 @@ class TeacherAttendanceService:
                 "remarks": f"Approved full-day leave ({leave_application.get('leave_type')}).",
             }
         elif duration_type == "HALF_DAY":
+            half_day_session = leave_application.get("half_day_session")
+            session_label = {
+                "FIRST_HALF": "First Half",
+                "SECOND_HALF": "Second Half",
+            }.get(half_day_session)
+            session_suffix = f" - {session_label}" if session_label else ""
             return {
                 "attendance_status": AttendanceStatus.HALF_DAY,
                 "leave_application_id": leave_application.get("teacher_leave_application_id"),
-                "remarks": f"Approved half-day leave ({leave_application.get('leave_type')}).",
+                "half_day_session": half_day_session,
+                "remarks": f"Approved half-day leave ({leave_application.get('leave_type')}{session_suffix}).",
             }
         return {}
 

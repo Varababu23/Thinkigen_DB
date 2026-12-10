@@ -20,6 +20,7 @@ var postValidator = {
             "post_id",
             "community_id",
             "school_id",
+            "branch_id",
             "author_user_id",
             "content",
             "like_count",
@@ -46,6 +47,11 @@ var postValidator = {
                 bsonType: ["int", "long"],
                 minimum: 1,
                 description: "Multi-tenant institutional boundary; must be >= 1"
+            },
+            branch_id: {
+                bsonType: ["int", "long"],
+                minimum: 1,
+                description: "Multi-tenant branch boundary matching parent connect_community.branch_id; must be >= 1"
             },
             author_user_id: {
                 bsonType: ["int", "long"],
@@ -139,6 +145,19 @@ if (!db.getCollectionNames().includes("connect_community_post")) {
         validationLevel: "moderate",
         validationAction: "error"
     });
+    if (db.getCollectionNames().includes("connect_community")) {
+        db.connect_community.find({}, { community_id: 1, branch_id: 1 }).forEach(function (c) {
+            if (c.branch_id !== undefined && c.branch_id !== null) {
+                db.connect_community_post.updateMany(
+                    {
+                        community_id: c.community_id,
+                        $or: [{ branch_id: { $exists: false } }, { branch_id: null }]
+                    },
+                    { $set: { branch_id: c.branch_id } }
+                );
+            }
+        });
+    }
     db.connect_community_post.updateMany(
         { "attachments.0": { $exists: true } },
         { $unset: { "attachments.$[].external_url": "" } }
@@ -183,4 +202,12 @@ if (!existingPostIndexes.some(function (idx) { return idx.name === "ix_connect_c
         { name: "ix_connect_community_post_feed" }
     );
     print("Created compound index: ix_connect_community_post_feed");
+}
+
+if (!existingPostIndexes.some(function (idx) { return idx.name === "ix_connect_community_post_scope_feed"; })) {
+    db.connect_community_post.createIndex(
+        { school_id: 1, branch_id: 1, community_id: 1, created_at: -1 },
+        { name: "ix_connect_community_post_scope_feed" }
+    );
+    print("Created compound index: ix_connect_community_post_scope_feed");
 }

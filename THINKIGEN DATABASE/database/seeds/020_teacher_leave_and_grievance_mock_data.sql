@@ -175,8 +175,8 @@ BEGIN TRY
     -- STEP 3: SEED TEACHER LEAVE APPLICATIONS (Derived from Timetable past dates)
     -- Past dates from October 2026 timetable periods.
     -- Strict constraints:
-    --   - HALF_DAY: start_date = end_date AND total_days = 0.5
-    --   - FULL_DAY: total_days >= 1.0 AND end_date >= start_date
+    --   - HALF_DAY: start_date = end_date AND total_days = 0.5 AND half_day_session IN ('FIRST_HALF', 'SECOND_HALF')
+    --   - FULL_DAY: total_days >= 1.0 AND end_date >= start_date AND half_day_session IS NULL
     --   - Zero overlaps per teacher
     -- -------------------------------------------------------------------------
     PRINT N'Step 3: Populating teachers_schema.teacher_leave_application based on past timetable dates...';
@@ -187,7 +187,7 @@ BEGIN TRY
     (
         teacher_leave_application_id,
         school_id, branch_id, academic_year_id, teacher_id,
-        leave_type, leave_duration_type, start_date, end_date,
+        leave_type, leave_duration_type, half_day_session, start_date, end_date,
         total_days, reason, status, is_active,
         created_at, created_by, updated_at, updated_by
     )
@@ -196,7 +196,7 @@ BEGIN TRY
     -- 1. Teacher 1 (Keshav Kulkarni - English HOD): Full Day Casual Leave
     (
         1, 1, 1, 1, 1,
-        'CASUAL', 'FULL_DAY', '2026-10-08', '2026-10-08', 1.0,
+        'CASUAL', 'FULL_DAY', NULL, '2026-10-08', '2026-10-08', 1.0,
         N'Attending family engagement ceremony; Section 1 (Class 1 Sec A) Period 1 English substitution assigned to Teacher 2 Radhika Pillai.',
         N'APPROVED', 1,
         CAST('2026-10-06 09:30:00' AS DATETIME2(0)), 101,
@@ -205,16 +205,16 @@ BEGIN TRY
     -- 2. Teacher 8 (Zara Pai - Math HOD): 2-Day On Duty Leave
     (
         2, 1, 1, 1, 8,
-        'ON_DUTY', 'FULL_DAY', '2026-10-15', '2026-10-16', 2.0,
+        'ON_DUTY', 'FULL_DAY', NULL, '2026-10-15', '2026-10-16', 2.0,
         N'Deputed for CBSE Regional Mathematics Olympiad Coordination at State Board Center; Section 1 Period 2 Math covered by Teacher 9 Utkarsh Mishra.',
         N'APPROVED', 1,
         CAST('2026-10-12 10:00:00' AS DATETIME2(0)), 108,
         CAST('2026-10-12 16:30:00' AS DATETIME2(0)), 3
     ),
-    -- 3. Teacher 15 (Bhuvan Solanki - Science HOD): Half Day Medical Leave
+    -- 3. Teacher 15 (Bhuvan Solanki - Science HOD): Half Day Medical Leave (Afternoon)
     (
         3, 1, 1, 1, 15,
-        'SICK', 'HALF_DAY', '2026-10-21', '2026-10-21', 0.5,
+        'SICK', 'HALF_DAY', N'SECOND_HALF', '2026-10-21', '2026-10-21', 0.5,
         N'Dental appointment and procedure during afternoon session; Section 1 morning Period 4 Science laboratory in Room-01 conducted as scheduled.',
         N'APPROVED', 1,
         CAST('2026-10-20 08:30:00' AS DATETIME2(0)), 115,
@@ -223,7 +223,7 @@ BEGIN TRY
     -- 4. Teacher 22 (Rashmi Chopra - Social Science HOD): 2-Day Sick Leave
     (
         4, 1, 1, 1, 22,
-        'SICK', 'FULL_DAY', '2026-10-12', '2026-10-13', 2.0,
+        'SICK', 'FULL_DAY', NULL, '2026-10-12', '2026-10-13', 2.0,
         N'Severe seasonal viral fever and acute throat infection; medical prescription submitted; Section 1 Period 5 Social Science covered by Teacher 23 Kushagra Kapoor.',
         N'APPROVED', 1,
         CAST('2026-10-11 18:00:00' AS DATETIME2(0)), 122,
@@ -232,7 +232,7 @@ BEGIN TRY
     -- 5. Teacher 29 (Raghunath Mathur - Computer Science HOD): 1-Day Compensatory Leave
     (
         5, 1, 1, 1, 29,
-        'COMPENSATORY', 'FULL_DAY', '2026-10-26', '2026-10-26', 1.0,
+        'COMPENSATORY', 'FULL_DAY', NULL, '2026-10-26', '2026-10-26', 1.0,
         N'Compensatory off for Sunday duties on 2026-10-18 managing the National Cyber Olympiad online server testing in Computer Lab 1.',
         N'APPROVED', 1,
         CAST('2026-10-22 11:00:00' AS DATETIME2(0)), 129,
@@ -241,7 +241,7 @@ BEGIN TRY
     -- 6. Teacher 35 (Abhiram Kansal - Physical Ed Director): 2-Day On Duty Leave
     (
         6, 1, 1, 1, 35,
-        'ON_DUTY', 'FULL_DAY', '2026-10-23', '2026-10-24', 2.0,
+        'ON_DUTY', 'FULL_DAY', NULL, '2026-10-23', '2026-10-24', 2.0,
         N'Escorting school football team for Inter-School Zonal Sports Tournament at District Stadium; Section 1 Period 8 PE sports drills supervised by Teacher 36 Jaya Khatri.',
         N'APPROVED', 1,
         CAST('2026-10-19 14:00:00' AS DATETIME2(0)), 135,
@@ -250,7 +250,7 @@ BEGIN TRY
     -- 7. Teacher 2 (Radhika Pillai - Senior English Faculty): 3-Day Privilege Leave
     (
         7, 1, 1, 1, 2,
-        'PRIVILEGE', 'FULL_DAY', '2026-10-27', '2026-10-29', 3.0,
+        'PRIVILEGE', 'FULL_DAY', NULL, '2026-10-27', '2026-10-29', 3.0,
         N'Availing earned privilege leave for daughter convocation ceremony out of state; Section 2 (Class 1 Sec B) English syllabus covered in advance.',
         N'APPROVED', 1,
         CAST('2026-10-15 10:00:00' AS DATETIME2(0)), 102,
@@ -259,7 +259,7 @@ BEGIN TRY
     -- 8. Teacher 9 (Utkarsh Mishra - Senior Math Faculty): Rejected Casual Leave
     (
         8, 1, 1, 1, 9,
-        'CASUAL', 'FULL_DAY', '2026-10-14', '2026-10-14', 1.0,
+        'CASUAL', 'FULL_DAY', NULL, '2026-10-14', '2026-10-14', 1.0,
         N'Urgent personal banking and property documentation work.',
         N'REJECTED', 1,
         CAST('2026-10-13 16:00:00' AS DATETIME2(0)), 109,
@@ -268,7 +268,7 @@ BEGIN TRY
     -- 9. Teacher 16 (Juhi Rajput - Senior Science Teacher): Cancelled Casual Leave
     (
         9, 1, 1, 1, 16,
-        'CASUAL', 'FULL_DAY', '2026-10-28', '2026-10-28', 1.0,
+        'CASUAL', 'FULL_DAY', NULL, '2026-10-28', '2026-10-28', 1.0,
         N'Personal appointment at passport seva kendra (appointment subsequently postponed by authority).',
         N'CANCELLED', 1,
         CAST('2026-10-25 10:00:00' AS DATETIME2(0)), 116,
@@ -277,16 +277,16 @@ BEGIN TRY
     -- 10. Teacher 4 (Tara Mishra - Senior English Faculty): 1-Day Sick Leave
     (
         10, 1, 1, 1, 4,
-        'SICK', 'FULL_DAY', '2026-10-26', '2026-10-26', 1.0,
+        'SICK', 'FULL_DAY', NULL, '2026-10-26', '2026-10-26', 1.0,
         N'Severe migraine headache and medical checkup; timetable period covered by department colleague.',
         N'APPROVED', 1,
         CAST('2026-10-26 07:30:00' AS DATETIME2(0)), 104,
         CAST('2026-10-26 08:15:00' AS DATETIME2(0)), 3
     ),
-    -- 11. Teacher 11 (Wahid Dubey - Senior Math Faculty): Half Day Casual Leave
+    -- 11. Teacher 11 (Wahid Dubey - Senior Math Faculty): Half Day Casual Leave (Afternoon)
     (
         11, 1, 1, 1, 11,
-        'CASUAL', 'HALF_DAY', '2026-10-29', '2026-10-29', 0.5,
+        'CASUAL', 'HALF_DAY', N'SECOND_HALF', '2026-10-29', '2026-10-29', 0.5,
         N'Attending municipal property tax assessment meeting in afternoon session; morning Math class conducted.',
         N'APPROVED', 1,
         CAST('2026-10-28 14:00:00' AS DATETIME2(0)), 111,
@@ -295,7 +295,7 @@ BEGIN TRY
     -- 12. Teacher 17 (Devesh Saini - Senior Science Teacher): Compensatory Leave
     (
         12, 1, 1, 1, 17,
-        'COMPENSATORY', 'FULL_DAY', '2026-10-30', '2026-10-30', 1.0,
+        'COMPENSATORY', 'FULL_DAY', NULL, '2026-10-30', '2026-10-30', 1.0,
         N'Compensatory off for supervising Saturday inter-school science exhibition laboratory setup on 2026-10-17.',
         N'APPROVED', 1,
         CAST('2026-10-28 11:00:00' AS DATETIME2(0)), 117,
@@ -304,7 +304,7 @@ BEGIN TRY
     -- 13. Teacher 23 (Kushagra Kapoor - Social Science Specialist): 2-Day Privilege Leave
     (
         13, 1, 1, 1, 23,
-        'PRIVILEGE', 'FULL_DAY', '2026-10-19', '2026-10-20', 2.0,
+        'PRIVILEGE', 'FULL_DAY', NULL, '2026-10-19', '2026-10-20', 2.0,
         N'Family pilgrimage travel; Social Science scheduled topics assigned to Section 2 specialist.',
         N'APPROVED', 1,
         CAST('2026-10-10 11:00:00' AS DATETIME2(0)), 123,
@@ -313,7 +313,7 @@ BEGIN TRY
     -- 14. Teacher 30 (Chitra Nigam - Computer Science Instructor): Pending Casual Leave
     (
         14, 1, 1, 1, 30,
-        'CASUAL', 'FULL_DAY', '2026-10-30', '2026-10-30', 1.0,
+        'CASUAL', 'FULL_DAY', NULL, '2026-10-30', '2026-10-30', 1.0,
         N'Attending sister engagement ceremony out of station; Period 7 Computer Lab substitute requested.',
         N'PENDING', 1,
         CAST('2026-10-29 16:30:00' AS DATETIME2(0)), 130,
@@ -324,7 +324,7 @@ BEGIN TRY
     -- 15. Teacher 41 (Hemant Mehra - English HOD): Full Day Casual Leave
     (
         15, 1, 2, 1, 41,
-        'CASUAL', 'FULL_DAY', '2026-10-09', '2026-10-09', 1.0,
+        'CASUAL', 'FULL_DAY', NULL, '2026-10-09', '2026-10-09', 1.0,
         N'Personal urgent domestic repairs; Section 21 (Class 11 Sec A in Room-21) Period 1 English substitution assigned to Teacher 42 Rekha Madan.',
         N'APPROVED', 1,
         CAST('2026-10-07 10:00:00' AS DATETIME2(0)), 141,
@@ -333,7 +333,7 @@ BEGIN TRY
     -- 16. Teacher 48 (Archana Krishnan - Math HOD): 2-Day Sick Leave
     (
         16, 1, 2, 1, 48,
-        'SICK', 'FULL_DAY', '2026-10-19', '2026-10-20', 2.0,
+        'SICK', 'FULL_DAY', NULL, '2026-10-19', '2026-10-20', 2.0,
         N'Acute gastroenteritis and dehydration; prescribed 48-hour bed rest; Section 21 Period 2 Math covered by Teacher 49 Rajesh Narayanan.',
         N'APPROVED', 1,
         CAST('2026-10-18 20:00:00' AS DATETIME2(0)), 148,
@@ -342,16 +342,16 @@ BEGIN TRY
     -- 17. Teacher 55 (Ansh Gautam - Science HOD): 1-Day On Duty Leave
     (
         17, 1, 2, 1, 55,
-        'ON_DUTY', 'FULL_DAY', '2026-10-22', '2026-10-22', 1.0,
+        'ON_DUTY', 'FULL_DAY', NULL, '2026-10-22', '2026-10-22', 1.0,
         N'State Science Congress teacher seminar on Innovative STEM Pedagogy and Lab Safety at State Science Centre; Section 21 Science covered.',
         N'APPROVED', 1,
         CAST('2026-10-18 11:00:00' AS DATETIME2(0)), 155,
         CAST('2026-10-19 12:00:00' AS DATETIME2(0)), 4
     ),
-    -- 18. Teacher 62 (Kiran Sanyal - Social Science HOD): Half Day Casual Leave
+    -- 18. Teacher 62 (Kiran Sanyal - Social Science HOD): Half Day Casual Leave (Morning)
     (
         18, 1, 2, 1, 62,
-        'CASUAL', 'HALF_DAY', '2026-10-26', '2026-10-26', 0.5,
+        'CASUAL', 'HALF_DAY', N'FIRST_HALF', '2026-10-26', '2026-10-26', 0.5,
         N'Attending son school parent-teacher consultation meeting in morning session; Section 21 afternoon periods conducted as per timetable.',
         N'APPROVED', 1,
         CAST('2026-10-24 11:30:00' AS DATETIME2(0)), 162,
@@ -360,7 +360,7 @@ BEGIN TRY
     -- 19. Teacher 69 (Karan Joshi - Computer Science HOD): Compensatory Leave
     (
         19, 1, 2, 1, 69,
-        'COMPENSATORY', 'FULL_DAY', '2026-10-27', '2026-10-27', 1.0,
+        'COMPENSATORY', 'FULL_DAY', NULL, '2026-10-27', '2026-10-27', 1.0,
         N'Compensatory leave for weekend network infrastructure upgrade and server migration on Saturday & Sunday in Computer Lab 2.',
         N'APPROVED', 1,
         CAST('2026-10-25 12:00:00' AS DATETIME2(0)), 169,
@@ -369,7 +369,7 @@ BEGIN TRY
     -- 20. Teacher 75 (Mukul Ghosh - Physical Ed Director): 2-Day On Duty Leave
     (
         20, 1, 2, 1, 75,
-        'ON_DUTY', 'FULL_DAY', '2026-10-16', '2026-10-17', 2.0,
+        'ON_DUTY', 'FULL_DAY', NULL, '2026-10-16', '2026-10-17', 2.0,
         N'Officiating referee at Regional CBSE Athletics Meet at District Sports Complex; Section 21 PE supervised by Teacher 76 Neelam Menon.',
         N'APPROVED', 1,
         CAST('2026-10-12 15:00:00' AS DATETIME2(0)), 175,

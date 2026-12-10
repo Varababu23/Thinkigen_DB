@@ -10,6 +10,7 @@ import pytest
 from app.schemas.teacher_leave import (
     LeaveType,
     LeaveDurationType,
+    HalfDaySession,
     LeaveStatus,
     GrievanceCategory,
     GrievancePriority,
@@ -26,22 +27,48 @@ from app.services.teacher_leave_service import (
 
 
 def test_leave_application_duration_validation():
-    # Valid Half Day
+    # Valid Half Day (SECOND_HALF)
     valid_half = TeacherLeaveApplicationCreate(
         leave_type=LeaveType.CASUAL,
         leave_duration_type=LeaveDurationType.HALF_DAY,
+        half_day_session=HalfDaySession.SECOND_HALF,
         start_date=date(2026, 11, 2),
         end_date=date(2026, 11, 2),
         total_days=Decimal("0.5"),
         reason="Dentist appointment afternoon",
     )
     assert valid_half.total_days == Decimal("0.5")
+    assert valid_half.half_day_session == HalfDaySession.SECOND_HALF
+
+    # Valid Half Day (FIRST_HALF)
+    valid_first_half = TeacherLeaveApplicationCreate(
+        leave_type=LeaveType.SICK,
+        leave_duration_type=LeaveDurationType.HALF_DAY,
+        half_day_session=HalfDaySession.FIRST_HALF,
+        start_date=date(2026, 11, 3),
+        end_date=date(2026, 11, 3),
+        total_days=Decimal("0.5"),
+        reason="Morning clinic appointment",
+    )
+    assert valid_first_half.half_day_session == HalfDaySession.FIRST_HALF
+
+    # Invalid Half Day: missing half_day_session
+    with pytest.raises(ValueError, match="HALF_DAY leave must specify half_day_session"):
+        TeacherLeaveApplicationCreate(
+            leave_type=LeaveType.CASUAL,
+            leave_duration_type=LeaveDurationType.HALF_DAY,
+            start_date=date(2026, 11, 2),
+            end_date=date(2026, 11, 2),
+            total_days=Decimal("0.5"),
+            reason="Missing half day session",
+        )
 
     # Invalid Half Day: different dates
     with pytest.raises(ValueError, match="HALF_DAY leave must have start_date equal to end_date"):
         TeacherLeaveApplicationCreate(
             leave_type=LeaveType.CASUAL,
             leave_duration_type=LeaveDurationType.HALF_DAY,
+            half_day_session=HalfDaySession.FIRST_HALF,
             start_date=date(2026, 11, 2),
             end_date=date(2026, 11, 3),  # Multi-day!
             total_days=Decimal("0.5"),
@@ -57,6 +84,18 @@ def test_leave_application_duration_validation():
             end_date=date(2026, 11, 5),
             total_days=Decimal("0.5"),  # Invalid for full day
             reason="Fever",
+        )
+
+    # Invalid Full Day: half_day_session provided
+    with pytest.raises(ValueError, match="FULL_DAY leave must not specify half_day_session"):
+        TeacherLeaveApplicationCreate(
+            leave_type=LeaveType.SICK,
+            leave_duration_type=LeaveDurationType.FULL_DAY,
+            half_day_session=HalfDaySession.FIRST_HALF,
+            start_date=date(2026, 11, 5),
+            end_date=date(2026, 11, 5),
+            total_days=Decimal("1.0"),
+            reason="Full day cannot carry half day session",
         )
 
 

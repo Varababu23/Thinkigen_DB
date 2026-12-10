@@ -29,6 +29,11 @@ class LeaveDurationType(str, Enum):
     HALF_DAY = "HALF_DAY"
 
 
+class HalfDaySession(str, Enum):
+    FIRST_HALF = "FIRST_HALF"
+    SECOND_HALF = "SECOND_HALF"
+
+
 class LeaveStatus(str, Enum):
     PENDING = "PENDING"
     APPROVED = "APPROVED"
@@ -69,6 +74,7 @@ class TeacherLeaveApplicationCreate(BaseModel):
 
     leave_type: LeaveType
     leave_duration_type: LeaveDurationType
+    half_day_session: Optional[HalfDaySession] = None
     start_date: date
     end_date: date
     total_days: Decimal = Field(..., ge=Decimal("0.5"))
@@ -84,10 +90,14 @@ class TeacherLeaveApplicationCreate(BaseModel):
                 raise ValueError("HALF_DAY leave must have start_date equal to end_date")
             if self.total_days != Decimal("0.5"):
                 raise ValueError("HALF_DAY leave total_days must be exactly 0.5")
+            if self.half_day_session is None:
+                raise ValueError("HALF_DAY leave must specify half_day_session (FIRST_HALF or SECOND_HALF)")
 
         elif self.leave_duration_type == LeaveDurationType.FULL_DAY:
             if self.total_days < Decimal("1.0"):
                 raise ValueError("FULL_DAY leave total_days must be at least 1.0")
+            if self.half_day_session is not None:
+                raise ValueError("FULL_DAY leave must not specify half_day_session")
 
         return self
 
@@ -102,6 +112,7 @@ class TeacherLeaveApplicationResponse(BaseModel):
     teacher_id: int
     leave_type: LeaveType
     leave_duration_type: LeaveDurationType
+    half_day_session: Optional[HalfDaySession] = None
     start_date: date
     end_date: date
     total_days: Decimal

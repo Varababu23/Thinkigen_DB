@@ -515,6 +515,7 @@ BEGIN TRY
         teacher_id BIGINT,
         leave_type VARCHAR(30),
         leave_duration_type VARCHAR(20),
+        half_day_session NVARCHAR(20),
         start_date DATE,
         end_date DATE,
         total_days DECIMAL(4,1),
@@ -534,105 +535,105 @@ BEGIN TRY
     INSERT INTO #NewTeacherLeaves
     (
         school_id, branch_id, academic_year_id, teacher_id,
-        leave_type, leave_duration_type, start_date, end_date, total_days,
+        leave_type, leave_duration_type, half_day_session, start_date, end_date, total_days,
         reason, status, applied_at, applicant_user_id, reviewed_at, reviewer_user_id,
         hist_old_status, hist_new_status, hist_changed_by, hist_changed_at, hist_remarks
     )
     VALUES
     (
         1, 1, @AcademicYearId, 5,
-        'CASUAL', 'FULL_DAY', '2026-11-03', '2026-11-03', 1.0,
+        'CASUAL', 'FULL_DAY', NULL, '2026-11-03', '2026-11-03', 1.0,
         N'Attending close relative wedding ceremony in Pune; period substitution assigned to Teacher 6.',
         N'APPROVED', '2026-11-01 09:30:00', 105, '2026-11-01 16:00:00', @CentralPrincipalId,
         N'PENDING', N'APPROVED', @CentralPrincipalId, '2026-11-01 16:00:00', N'Casual leave approved. Class substitution confirmed.'
     ),
     (
         1, 1, @AcademicYearId, 12,
-        'SICK', 'FULL_DAY', '2026-11-05', '2026-11-06', 2.0,
+        'SICK', 'FULL_DAY', NULL, '2026-11-05', '2026-11-06', 2.0,
         N'Severe acute gastroenteritis and physician advised 2-day bed rest; medical prescription submitted.',
         N'APPROVED', '2026-11-04 19:00:00', 112, '2026-11-05 08:00:00', @CentralPrincipalId,
         N'PENDING', N'APPROVED', @CentralPrincipalId, '2026-11-05 08:00:00', N'Medical certificate verified. Approved by Principal.'
     ),
     (
         1, 1, @AcademicYearId, 18,
-        'SICK', 'HALF_DAY', '2026-11-09', '2026-11-09', 0.5,
+        'SICK', 'HALF_DAY', N'SECOND_HALF', '2026-11-09', '2026-11-09', 0.5,
         N'Scheduled dental root canal follow-up appointment in afternoon; morning science practical conducted.',
         N'APPROVED', '2026-11-07 11:30:00', 118, '2026-11-08 14:00:00', @CentralPrincipalId,
         N'PENDING', N'APPROVED', @CentralPrincipalId, '2026-11-08 14:00:00', N'Half-day medical leave sanctioned.'
     ),
     (
         1, 1, @AcademicYearId, 25,
-        'ON_DUTY', 'FULL_DAY', '2026-11-10', '2026-11-11', 2.0,
+        'ON_DUTY', 'FULL_DAY', NULL, '2026-11-10', '2026-11-11', 2.0,
         N'Deputed as official escort for CBSE National Social Science Heritage Quiz at Regional Office.',
         N'APPROVED', '2026-11-06 10:00:00', 125, '2026-11-06 15:30:00', @CentralPrincipalId,
         N'PENDING', N'APPROVED', @CentralPrincipalId, '2026-11-06 15:30:00', N'Official school deputation approved.'
     ),
     (
         1, 1, @AcademicYearId, 32,
-        'COMPENSATORY', 'FULL_DAY', '2026-11-12', '2026-11-12', 1.0,
+        'COMPENSATORY', 'FULL_DAY', NULL, '2026-11-12', '2026-11-12', 1.0,
         N'Compensatory leave for supervising Sunday State Coding Hackathon lab server infrastructure on 2026-11-01.',
         N'APPROVED', '2026-11-09 10:15:00', 132, '2026-11-10 11:45:00', @CentralPrincipalId,
         N'PENDING', N'APPROVED', @CentralPrincipalId, '2026-11-10 11:45:00', N'Compensatory day off granted.'
     ),
     (
         1, 1, @AcademicYearId, 36,
-        'ON_DUTY', 'FULL_DAY', '2026-11-13', '2026-11-14', 2.0,
+        'ON_DUTY', 'FULL_DAY', NULL, '2026-11-13', '2026-11-14', 2.0,
         N'Officiating as chief referee at District Interschool Athletics Meet at Kanteerava Stadium.',
         N'APPROVED', '2026-11-09 14:00:00', 136, '2026-11-10 16:30:00', @CentralPrincipalId,
         N'PENDING', N'APPROVED', @CentralPrincipalId, '2026-11-10 16:30:00', N'Official sports deputation sanctioned.'
     ),
     (
         1, 1, @AcademicYearId, 6,
-        'PRIVILEGE', 'FULL_DAY', '2026-11-16', '2026-11-17', 2.0,
+        'PRIVILEGE', 'FULL_DAY', NULL, '2026-11-16', '2026-11-17', 2.0,
         N'Availing sanctioned privilege leave for family housewarming ceremony in Coimbatore.',
         N'APPROVED', '2026-11-05 10:00:00', 106, '2026-11-06 12:00:00', @CentralPrincipalId,
         N'PENDING', N'APPROVED', @CentralPrincipalId, '2026-11-06 12:00:00', N'Privilege leave sanctioned against balance.'
     ),
     (
         1, 1, @AcademicYearId, 13,
-        'CASUAL', 'HALF_DAY', '2026-11-18', '2026-11-18', 0.5,
+        'CASUAL', 'HALF_DAY', N'SECOND_HALF', '2026-11-18', '2026-11-18', 0.5,
         N'Attending municipal passport office verification appointment in afternoon session.',
         N'APPROVED', '2026-11-16 09:00:00', 113, '2026-11-16 17:00:00', @CentralPrincipalId,
         N'PENDING', N'APPROVED', @CentralPrincipalId, '2026-11-16 17:00:00', N'Half-day casual leave approved.'
     ),
     (
         1, 1, @AcademicYearId, 19,
-        'CASUAL', 'FULL_DAY', '2026-11-11', '2026-11-11', 1.0,
+        'CASUAL', 'FULL_DAY', NULL, '2026-11-11', '2026-11-11', 1.0,
         N'Urgent personal banking and documentation work at regional registrar office.',
         N'REJECTED', '2026-11-10 16:45:00', 119, '2026-11-11 08:00:00', @CentralPrincipalId,
         N'PENDING', N'REJECTED', @CentralPrincipalId, '2026-11-11 08:00:00', N'Rejected due to lack of prior departmental substitution arrangement.'
     ),
     (
         1, 2, @AcademicYearId, 45,
-        'CASUAL', 'FULL_DAY', '2026-11-04', '2026-11-04', 1.0,
+        'CASUAL', 'FULL_DAY', NULL, '2026-11-04', '2026-11-04', 1.0,
         N'Personal family emergency at hometown; Section 23 English periods covered by Teacher 46.',
         N'APPROVED', '2026-11-02 11:00:00', 145, '2026-11-02 16:00:00', @NorthPrincipalId,
         N'PENDING', N'APPROVED', @NorthPrincipalId, '2026-11-02 16:00:00', N'Casual leave approved by North Campus Principal.'
     ),
     (
         1, 2, @AcademicYearId, 52,
-        'SICK', 'FULL_DAY', '2026-11-06', '2026-11-07', 2.0,
+        'SICK', 'FULL_DAY', NULL, '2026-11-06', '2026-11-07', 2.0,
         N'High fever, severe migraine, and respiratory viral infection; doctor prescription attached.',
         N'APPROVED', '2026-11-05 18:30:00', 152, '2026-11-06 08:15:00', @NorthPrincipalId,
         N'PENDING', N'APPROVED', @NorthPrincipalId, '2026-11-06 08:15:00', N'Medical leave sanctioned.'
     ),
     (
         1, 2, @AcademicYearId, 59,
-        'ON_DUTY', 'FULL_DAY', '2026-11-11', '2026-11-12', 2.0,
+        'ON_DUTY', 'FULL_DAY', NULL, '2026-11-11', '2026-11-12', 2.0,
         N'Deputed for Science Teachers National Pedagogy Workshop at Indian Institute of Science.',
         N'APPROVED', '2026-11-06 09:15:00', 159, '2026-11-06 14:00:00', @NorthPrincipalId,
         N'PENDING', N'APPROVED', @NorthPrincipalId, '2026-11-06 14:00:00', N'Workshop deputation approved.'
     ),
     (
         1, 2, @AcademicYearId, 66,
-        'SICK', 'HALF_DAY', '2026-11-16', '2026-11-16', 0.5,
+        'SICK', 'HALF_DAY', N'SECOND_HALF', '2026-11-16', '2026-11-16', 0.5,
         N'Afternoon appointment for scheduled MRI scan at Apollo Hospital; morning periods completed.',
         N'APPROVED', '2026-11-14 10:00:00', 166, '2026-11-15 11:30:00', @NorthPrincipalId,
         N'PENDING', N'APPROVED', @NorthPrincipalId, '2026-11-15 11:30:00', N'Hospital medical visit approved for half-day.'
     ),
     (
         1, 2, @AcademicYearId, 74,
-        'COMPENSATORY', 'FULL_DAY', '2026-11-17', '2026-11-17', 1.0,
+        'COMPENSATORY', 'FULL_DAY', NULL, '2026-11-17', '2026-11-17', 1.0,
         N'Compensatory leave for Sunday maintenance of North Campus core network servers on 2026-11-08.',
         N'APPROVED', '2026-11-12 11:00:00', 174, '2026-11-13 15:00:00', @NorthPrincipalId,
         N'PENDING', N'APPROVED', @NorthPrincipalId, '2026-11-13 15:00:00', N'Compensatory leave sanctioned.'
@@ -651,13 +652,13 @@ BEGIN TRY
     WHEN NOT MATCHED THEN
         INSERT (
             school_id, branch_id, academic_year_id, teacher_id,
-            leave_type, leave_duration_type, start_date, end_date,
+            leave_type, leave_duration_type, half_day_session, start_date, end_date,
             total_days, reason, status, is_active,
             created_at, created_by, updated_at, updated_by
         )
         VALUES (
             src.school_id, src.branch_id, src.academic_year_id, src.teacher_id,
-            src.leave_type, src.leave_duration_type, src.start_date, src.end_date,
+            src.leave_type, src.leave_duration_type, src.half_day_session, src.start_date, src.end_date,
             src.total_days, src.reason, src.status, 1,
             src.applied_at, src.applicant_user_id, COALESCE(src.reviewed_at, src.applied_at), COALESCE(src.reviewer_user_id, src.applicant_user_id)
         )
@@ -969,6 +970,7 @@ BEGIN TRY
             tla.teacher_leave_application_id,
             tla.leave_type,
             tla.leave_duration_type,
+            tla.half_day_session,
             tla.status,
             tla.reason,
             ROW_NUMBER() OVER (
@@ -996,6 +998,7 @@ BEGIN TRY
             tal.teacher_leave_application_id,
             tal.leave_type,
             tal.leave_duration_type,
+            tal.half_day_session,
             tal.status AS leave_status,
             tal.reason AS leave_reason,
             ABS(CHECKSUM(t.teacher_id, c.attendance_date)) AS var_seed
@@ -1037,7 +1040,9 @@ BEGIN TRY
                 WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'FULL_DAY' THEN NULL
                 WHEN b.leave_status = 'PENDING' THEN NULL
                 WHEN b.var_seed % 47 = 0 AND b.leave_status IS NULL THEN NULL
-                WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN 
+                WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' AND b.half_day_session = N'FIRST_HALF' THEN
+                    CAST(CONCAT(b.attendance_date, ' 12:30:00') AS DATETIME2(0))
+                WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN
                     CAST(CONCAT(b.attendance_date, ' 08:15:00') AS DATETIME2(0))
                 WHEN b.var_seed % 29 = 0 AND b.leave_status IS NULL THEN 
                     CAST(CONCAT(b.attendance_date, ' ', CONVERT(VARCHAR(8), TIMEFROMPARTS(8, 45 + (b.var_seed % 10), 0, 0, 0), 108)) AS DATETIME2(0))
@@ -1053,7 +1058,9 @@ BEGIN TRY
                 WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'FULL_DAY' THEN NULL
                 WHEN b.leave_status = 'PENDING' THEN NULL
                 WHEN b.var_seed % 47 = 0 AND b.leave_status IS NULL THEN NULL
-                WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN 
+                WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' AND b.half_day_session = N'FIRST_HALF' THEN
+                    CAST(CONCAT(b.attendance_date, ' 16:30:00') AS DATETIME2(0))
+                WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN
                     CAST(CONCAT(b.attendance_date, ' 12:30:00') AS DATETIME2(0))
                 WHEN b.var_seed % 37 = 0 AND b.leave_status IS NULL THEN 
                     CAST(CONCAT(b.attendance_date, ' 15:30:00') AS DATETIME2(0))
@@ -1069,7 +1076,7 @@ BEGIN TRY
                 WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'FULL_DAY' THEN 
                     CONCAT(N'Approved Full-Day ', b.leave_type, N' Leave (App #', b.teacher_leave_application_id, N'): ', LEFT(b.leave_reason, 120))
                 WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN 
-                    CONCAT(N'Approved Half-Day ', b.leave_type, N' Leave (App #', b.teacher_leave_application_id, N'): ', LEFT(b.leave_reason, 120))
+                    CONCAT(N'Approved Half-Day (', CASE WHEN b.half_day_session = N'FIRST_HALF' THEN N'First Half' ELSE N'Second Half' END, N') ', b.leave_type, N' Leave (App #', b.teacher_leave_application_id, N'): ', LEFT(b.leave_reason, 120))
                 WHEN b.leave_status = 'PENDING' THEN 
                     CONCAT(N'Unexcused faculty absence; ', b.leave_type, N' leave application #', b.teacher_leave_application_id, N' pending authorization.')
                 WHEN b.leave_status = 'REJECTED' THEN 

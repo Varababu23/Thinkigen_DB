@@ -2464,6 +2464,7 @@ COLUMNS (name | type | null | column purpose):
   teacher_id                       | BIGINT                 | NOT NULL | Teacher FK
   leave_type                       | VARCHAR(30)            | NOT NULL | 
   leave_duration_type              | VARCHAR(20)            | NOT NULL | 
+  half_day_session                 | NVARCHAR(20)           | NULL     | 
   start_date                       | DATE                   | NOT NULL | 
   end_date                         | DATE                   | NOT NULL | 
   total_days                       | DECIMAL(4, 1)          | NOT NULL | 
@@ -2480,6 +2481,7 @@ CONSTRAINTS:
   CONSTRAINT PK_teacher_leave_application PRIMARY KEY CLUSTERED (teacher_leave_application_id)
   CONSTRAINT CK_teacher_leave_application_type CHECK
   CONSTRAINT CK_teacher_leave_application_duration CHECK
+  CONSTRAINT CK_teacher_leave_application_half_day_session CHECK
   CONSTRAINT CK_teacher_leave_application_status CHECK
   CONSTRAINT CK_teacher_leave_application_dates CHECK (end_date >= start_date)
   CONSTRAINT CK_teacher_leave_application_total_days CHECK (total_days > 0.0)

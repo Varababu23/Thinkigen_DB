@@ -917,6 +917,7 @@ BEGIN TRY
             tla.teacher_leave_application_id,
             tla.leave_type,
             tla.leave_duration_type,
+            tla.half_day_session,
             tla.status,
             tla.reason,
             ROW_NUMBER() OVER (
@@ -948,6 +949,7 @@ BEGIN TRY
             tal.teacher_leave_application_id,
             tal.leave_type,
             tal.leave_duration_type,
+            tal.half_day_session,
             tal.status AS leave_status,
             th.holiday_name
         FROM teachers_schema.teacher t
@@ -978,6 +980,7 @@ BEGIN TRY
         CASE 
             WHEN b.day_of_week_num = 0 THEN 'WEEKLY_OFF'
             WHEN b.holiday_name IS NOT NULL THEN 'HOLIDAY'
+            WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN 'HALF_DAY'
             WHEN b.leave_status = 'APPROVED' THEN 'ON_LEAVE'
             ELSE 'WEEKLY_OFF'
         END AS attendance_status,
@@ -987,6 +990,7 @@ BEGIN TRY
         CASE 
             WHEN b.day_of_week_num = 0 THEN N'Sunday Institutional Weekly Off.'
             WHEN b.holiday_name IS NOT NULL THEN CONCAT(N'School Holiday: ', b.holiday_name)
+            WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN CONCAT(N'Approved upcoming Half-Day (', CASE WHEN b.half_day_session = N'FIRST_HALF' THEN N'First Half' ELSE N'Second Half' END, N') ', b.leave_type, N' leave application #', b.teacher_leave_application_id)
             WHEN b.leave_status = 'APPROVED' THEN CONCAT(N'Approved upcoming ', b.leave_type, N' leave application #', b.teacher_leave_application_id)
             ELSE N'Scheduled institutional day.'
         END AS remarks,

@@ -3786,31 +3786,31 @@ BEGIN TRY
     (
         teacher_leave_application_id,
         school_id, branch_id, academic_year_id, teacher_id,
-        leave_type, leave_duration_type, start_date, end_date,
+        leave_type, leave_duration_type, half_day_session, start_date, end_date,
         total_days, reason, status, is_active,
         created_at, created_by, updated_at, updated_by
     )
     VALUES
-    (1, 1, 1, 1, 1, 'CASUAL', 'FULL_DAY', '2026-10-08', '2026-10-08', 1.0, N'Attending family engagement ceremony; Section 1 (Class 1 Sec A) Period 1 English substitution assigned to Teacher 2 Radhika Pillai.', N'APPROVED', 1, CAST('2026-10-06 09:30:00' AS DATETIME2(0)), 101, CAST('2026-10-06 14:15:00' AS DATETIME2(0)), 3),
-    (2, 1, 1, 1, 8, 'ON_DUTY', 'FULL_DAY', '2026-10-15', '2026-10-16', 2.0, N'Deputed for CBSE Regional Mathematics Olympiad Coordination at State Board Center; Section 1 Period 2 Math covered by Teacher 9 Utkarsh Mishra.', N'APPROVED', 1, CAST('2026-10-12 10:00:00' AS DATETIME2(0)), 108, CAST('2026-10-12 16:30:00' AS DATETIME2(0)), 3),
-    (3, 1, 1, 1, 15, 'SICK', 'HALF_DAY', '2026-10-21', '2026-10-21', 0.5, N'Dental appointment and procedure during afternoon session; Section 1 morning Period 4 Science laboratory in Room-01 conducted as scheduled.', N'APPROVED', 1, CAST('2026-10-20 08:30:00' AS DATETIME2(0)), 115, CAST('2026-10-20 11:00:00' AS DATETIME2(0)), 3),
-    (4, 1, 1, 1, 22, 'SICK', 'FULL_DAY', '2026-10-12', '2026-10-13', 2.0, N'Severe seasonal viral fever and acute throat infection; medical prescription submitted; Section 1 Period 5 Social Science covered by Teacher 23 Kushagra Kapoor.', N'APPROVED', 1, CAST('2026-10-11 18:00:00' AS DATETIME2(0)), 122, CAST('2026-10-12 08:15:00' AS DATETIME2(0)), 3),
-    (5, 1, 1, 1, 29, 'COMPENSATORY', 'FULL_DAY', '2026-10-26', '2026-10-26', 1.0, N'Compensatory off for Sunday duties on 2026-10-18 managing the National Cyber Olympiad online server testing in Computer Lab 1.', N'APPROVED', 1, CAST('2026-10-22 11:00:00' AS DATETIME2(0)), 129, CAST('2026-10-23 15:00:00' AS DATETIME2(0)), 3),
-    (6, 1, 1, 1, 35, 'ON_DUTY', 'FULL_DAY', '2026-10-23', '2026-10-24', 2.0, N'Escorting school football team for Inter-School Zonal Sports Tournament at District Stadium; Section 1 Period 8 PE sports drills supervised by Teacher 36 Jaya Khatri.', N'APPROVED', 1, CAST('2026-10-19 14:00:00' AS DATETIME2(0)), 135, CAST('2026-10-20 09:30:00' AS DATETIME2(0)), 3),
-    (7, 1, 1, 1, 2, 'PRIVILEGE', 'FULL_DAY', '2026-10-27', '2026-10-29', 3.0, N'Availing earned privilege leave for daughter convocation ceremony out of state; Section 2 (Class 1 Sec B) English syllabus covered in advance.', N'APPROVED', 1, CAST('2026-10-15 10:00:00' AS DATETIME2(0)), 102, CAST('2026-10-16 11:30:00' AS DATETIME2(0)), 3),
-    (8, 1, 1, 1, 9, 'CASUAL', 'FULL_DAY', '2026-10-14', '2026-10-14', 1.0, N'Urgent personal banking and property documentation work.', N'REJECTED', 1, CAST('2026-10-13 16:00:00' AS DATETIME2(0)), 109, CAST('2026-10-14 08:00:00' AS DATETIME2(0)), 3),
-    (9, 1, 1, 1, 16, 'CASUAL', 'FULL_DAY', '2026-10-28', '2026-10-28', 1.0, N'Personal appointment at passport seva kendra (appointment subsequently postponed by authority).', N'CANCELLED', 1, CAST('2026-10-25 10:00:00' AS DATETIME2(0)), 116, CAST('2026-10-27 16:00:00' AS DATETIME2(0)), 116),
-    (10, 1, 1, 1, 4, 'SICK', 'FULL_DAY', '2026-10-26', '2026-10-26', 1.0, N'Severe migraine headache and medical checkup; timetable period covered by department colleague.', N'APPROVED', 1, CAST('2026-10-26 07:30:00' AS DATETIME2(0)), 104, CAST('2026-10-26 08:15:00' AS DATETIME2(0)), 3),
-    (11, 1, 1, 1, 11, 'CASUAL', 'HALF_DAY', '2026-10-29', '2026-10-29', 0.5, N'Attending municipal property tax assessment meeting in afternoon session; morning Math class conducted.', N'APPROVED', 1, CAST('2026-10-28 14:00:00' AS DATETIME2(0)), 111, CAST('2026-10-28 17:00:00' AS DATETIME2(0)), 3),
-    (12, 1, 1, 1, 17, 'COMPENSATORY', 'FULL_DAY', '2026-10-30', '2026-10-30', 1.0, N'Compensatory off for supervising Saturday inter-school science exhibition laboratory setup on 2026-10-17.', N'APPROVED', 1, CAST('2026-10-28 11:00:00' AS DATETIME2(0)), 117, CAST('2026-10-29 09:30:00' AS DATETIME2(0)), 3),
-    (13, 1, 1, 1, 23, 'PRIVILEGE', 'FULL_DAY', '2026-10-19', '2026-10-20', 2.0, N'Family pilgrimage travel; Social Science scheduled topics assigned to Section 2 specialist.', N'APPROVED', 1, CAST('2026-10-10 11:00:00' AS DATETIME2(0)), 123, CAST('2026-10-12 14:00:00' AS DATETIME2(0)), 3),
-    (14, 1, 1, 1, 30, 'CASUAL', 'FULL_DAY', '2026-10-30', '2026-10-30', 1.0, N'Attending sister engagement ceremony out of station; Period 7 Computer Lab substitute requested.', N'PENDING', 1, CAST('2026-10-29 16:30:00' AS DATETIME2(0)), 130, CAST('2026-10-29 16:30:00' AS DATETIME2(0)), 130),
-    (15, 1, 2, 1, 41, 'CASUAL', 'FULL_DAY', '2026-10-09', '2026-10-09', 1.0, N'Personal urgent domestic repairs; Section 21 (Class 11 Sec A in Room-21) Period 1 English substitution assigned to Teacher 42 Rekha Madan.', N'APPROVED', 1, CAST('2026-10-07 10:00:00' AS DATETIME2(0)), 141, CAST('2026-10-07 15:00:00' AS DATETIME2(0)), 4),
-    (16, 1, 2, 1, 48, 'SICK', 'FULL_DAY', '2026-10-19', '2026-10-20', 2.0, N'Acute gastroenteritis and dehydration; prescribed 48-hour bed rest; Section 21 Period 2 Math covered by Teacher 49 Rajesh Narayanan.', N'APPROVED', 1, CAST('2026-10-18 20:00:00' AS DATETIME2(0)), 148, CAST('2026-10-19 08:00:00' AS DATETIME2(0)), 4),
-    (17, 1, 2, 1, 55, 'ON_DUTY', 'FULL_DAY', '2026-10-22', '2026-10-22', 1.0, N'State Science Congress teacher seminar on Innovative STEM Pedagogy and Lab Safety at State Science Centre; Section 21 Science covered.', N'APPROVED', 1, CAST('2026-10-18 11:00:00' AS DATETIME2(0)), 155, CAST('2026-10-19 12:00:00' AS DATETIME2(0)), 4),
-    (18, 1, 2, 1, 62, 'CASUAL', 'HALF_DAY', '2026-10-26', '2026-10-26', 0.5, N'Attending son school parent-teacher consultation meeting in morning session; Section 21 afternoon periods conducted as per timetable.', N'APPROVED', 1, CAST('2026-10-24 11:30:00' AS DATETIME2(0)), 162, CAST('2026-10-24 16:00:00' AS DATETIME2(0)), 4),
-    (19, 1, 2, 1, 69, 'COMPENSATORY', 'FULL_DAY', '2026-10-27', '2026-10-27', 1.0, N'Compensatory leave for weekend network infrastructure upgrade and server migration on Saturday & Sunday in Computer Lab 2.', N'APPROVED', 1, CAST('2026-10-25 12:00:00' AS DATETIME2(0)), 169, CAST('2026-10-26 10:00:00' AS DATETIME2(0)), 4),
-    (20, 1, 2, 1, 75, 'ON_DUTY', 'FULL_DAY', '2026-10-16', '2026-10-17', 2.0, N'Officiating referee at Regional CBSE Athletics Meet at District Sports Complex; Section 21 PE supervised by Teacher 76 Neelam Menon.', N'APPROVED', 1, CAST('2026-10-12 15:00:00' AS DATETIME2(0)), 175, CAST('2026-10-13 10:00:00' AS DATETIME2(0)), 4);
+    (1, 1, 1, 1, 1, 'CASUAL', 'FULL_DAY', NULL, '2026-10-08', '2026-10-08', 1.0, N'Attending family engagement ceremony; Section 1 (Class 1 Sec A) Period 1 English substitution assigned to Teacher 2 Radhika Pillai.', N'APPROVED', 1, CAST('2026-10-06 09:30:00' AS DATETIME2(0)), 101, CAST('2026-10-06 14:15:00' AS DATETIME2(0)), 3),
+    (2, 1, 1, 1, 8, 'ON_DUTY', 'FULL_DAY', NULL, '2026-10-15', '2026-10-16', 2.0, N'Deputed for CBSE Regional Mathematics Olympiad Coordination at State Board Center; Section 1 Period 2 Math covered by Teacher 9 Utkarsh Mishra.', N'APPROVED', 1, CAST('2026-10-12 10:00:00' AS DATETIME2(0)), 108, CAST('2026-10-12 16:30:00' AS DATETIME2(0)), 3),
+    (3, 1, 1, 1, 15, 'SICK', 'HALF_DAY', N'SECOND_HALF', '2026-10-21', '2026-10-21', 0.5, N'Dental appointment and procedure during afternoon session; Section 1 morning Period 4 Science laboratory in Room-01 conducted as scheduled.', N'APPROVED', 1, CAST('2026-10-20 08:30:00' AS DATETIME2(0)), 115, CAST('2026-10-20 11:00:00' AS DATETIME2(0)), 3),
+    (4, 1, 1, 1, 22, 'SICK', 'FULL_DAY', NULL, '2026-10-12', '2026-10-13', 2.0, N'Severe seasonal viral fever and acute throat infection; medical prescription submitted; Section 1 Period 5 Social Science covered by Teacher 23 Kushagra Kapoor.', N'APPROVED', 1, CAST('2026-10-11 18:00:00' AS DATETIME2(0)), 122, CAST('2026-10-12 08:15:00' AS DATETIME2(0)), 3),
+    (5, 1, 1, 1, 29, 'COMPENSATORY', 'FULL_DAY', NULL, '2026-10-26', '2026-10-26', 1.0, N'Compensatory off for Sunday duties on 2026-10-18 managing the National Cyber Olympiad online server testing in Computer Lab 1.', N'APPROVED', 1, CAST('2026-10-22 11:00:00' AS DATETIME2(0)), 129, CAST('2026-10-23 15:00:00' AS DATETIME2(0)), 3),
+    (6, 1, 1, 1, 35, 'ON_DUTY', 'FULL_DAY', NULL, '2026-10-23', '2026-10-24', 2.0, N'Escorting school football team for Inter-School Zonal Sports Tournament at District Stadium; Section 1 Period 8 PE sports drills supervised by Teacher 36 Jaya Khatri.', N'APPROVED', 1, CAST('2026-10-19 14:00:00' AS DATETIME2(0)), 135, CAST('2026-10-20 09:30:00' AS DATETIME2(0)), 3),
+    (7, 1, 1, 1, 2, 'PRIVILEGE', 'FULL_DAY', NULL, '2026-10-27', '2026-10-29', 3.0, N'Availing earned privilege leave for daughter convocation ceremony out of state; Section 2 (Class 1 Sec B) English syllabus covered in advance.', N'APPROVED', 1, CAST('2026-10-15 10:00:00' AS DATETIME2(0)), 102, CAST('2026-10-16 11:30:00' AS DATETIME2(0)), 3),
+    (8, 1, 1, 1, 9, 'CASUAL', 'FULL_DAY', NULL, '2026-10-14', '2026-10-14', 1.0, N'Urgent personal banking and property documentation work.', N'REJECTED', 1, CAST('2026-10-13 16:00:00' AS DATETIME2(0)), 109, CAST('2026-10-14 08:00:00' AS DATETIME2(0)), 3),
+    (9, 1, 1, 1, 16, 'CASUAL', 'FULL_DAY', NULL, '2026-10-28', '2026-10-28', 1.0, N'Personal appointment at passport seva kendra (appointment subsequently postponed by authority).', N'CANCELLED', 1, CAST('2026-10-25 10:00:00' AS DATETIME2(0)), 116, CAST('2026-10-27 16:00:00' AS DATETIME2(0)), 116),
+    (10, 1, 1, 1, 4, 'SICK', 'FULL_DAY', NULL, '2026-10-26', '2026-10-26', 1.0, N'Severe migraine headache and medical checkup; timetable period covered by department colleague.', N'APPROVED', 1, CAST('2026-10-26 07:30:00' AS DATETIME2(0)), 104, CAST('2026-10-26 08:15:00' AS DATETIME2(0)), 3),
+    (11, 1, 1, 1, 11, 'CASUAL', 'HALF_DAY', N'SECOND_HALF', '2026-10-29', '2026-10-29', 0.5, N'Attending municipal property tax assessment meeting in afternoon session; morning Math class conducted.', N'APPROVED', 1, CAST('2026-10-28 14:00:00' AS DATETIME2(0)), 111, CAST('2026-10-28 17:00:00' AS DATETIME2(0)), 3),
+    (12, 1, 1, 1, 17, 'COMPENSATORY', 'FULL_DAY', NULL, '2026-10-30', '2026-10-30', 1.0, N'Compensatory off for supervising Saturday inter-school science exhibition laboratory setup on 2026-10-17.', N'APPROVED', 1, CAST('2026-10-28 11:00:00' AS DATETIME2(0)), 117, CAST('2026-10-29 09:30:00' AS DATETIME2(0)), 3),
+    (13, 1, 1, 1, 23, 'PRIVILEGE', 'FULL_DAY', NULL, '2026-10-19', '2026-10-20', 2.0, N'Family pilgrimage travel; Social Science scheduled topics assigned to Section 2 specialist.', N'APPROVED', 1, CAST('2026-10-10 11:00:00' AS DATETIME2(0)), 123, CAST('2026-10-12 14:00:00' AS DATETIME2(0)), 3),
+    (14, 1, 1, 1, 30, 'CASUAL', 'FULL_DAY', NULL, '2026-10-30', '2026-10-30', 1.0, N'Attending sister engagement ceremony out of station; Period 7 Computer Lab substitute requested.', N'PENDING', 1, CAST('2026-10-29 16:30:00' AS DATETIME2(0)), 130, CAST('2026-10-29 16:30:00' AS DATETIME2(0)), 130),
+    (15, 1, 2, 1, 41, 'CASUAL', 'FULL_DAY', NULL, '2026-10-09', '2026-10-09', 1.0, N'Personal urgent domestic repairs; Section 21 (Class 11 Sec A in Room-21) Period 1 English substitution assigned to Teacher 42 Rekha Madan.', N'APPROVED', 1, CAST('2026-10-07 10:00:00' AS DATETIME2(0)), 141, CAST('2026-10-07 15:00:00' AS DATETIME2(0)), 4),
+    (16, 1, 2, 1, 48, 'SICK', 'FULL_DAY', NULL, '2026-10-19', '2026-10-20', 2.0, N'Acute gastroenteritis and dehydration; prescribed 48-hour bed rest; Section 21 Period 2 Math covered by Teacher 49 Rajesh Narayanan.', N'APPROVED', 1, CAST('2026-10-18 20:00:00' AS DATETIME2(0)), 148, CAST('2026-10-19 08:00:00' AS DATETIME2(0)), 4),
+    (17, 1, 2, 1, 55, 'ON_DUTY', 'FULL_DAY', NULL, '2026-10-22', '2026-10-22', 1.0, N'State Science Congress teacher seminar on Innovative STEM Pedagogy and Lab Safety at State Science Centre; Section 21 Science covered.', N'APPROVED', 1, CAST('2026-10-18 11:00:00' AS DATETIME2(0)), 155, CAST('2026-10-19 12:00:00' AS DATETIME2(0)), 4),
+    (18, 1, 2, 1, 62, 'CASUAL', 'HALF_DAY', N'FIRST_HALF', '2026-10-26', '2026-10-26', 0.5, N'Attending son school parent-teacher consultation meeting in morning session; Section 21 afternoon periods conducted as per timetable.', N'APPROVED', 1, CAST('2026-10-24 11:30:00' AS DATETIME2(0)), 162, CAST('2026-10-24 16:00:00' AS DATETIME2(0)), 4),
+    (19, 1, 2, 1, 69, 'COMPENSATORY', 'FULL_DAY', NULL, '2026-10-27', '2026-10-27', 1.0, N'Compensatory leave for weekend network infrastructure upgrade and server migration on Saturday & Sunday in Computer Lab 2.', N'APPROVED', 1, CAST('2026-10-25 12:00:00' AS DATETIME2(0)), 169, CAST('2026-10-26 10:00:00' AS DATETIME2(0)), 4),
+    (20, 1, 2, 1, 75, 'ON_DUTY', 'FULL_DAY', NULL, '2026-10-16', '2026-10-17', 2.0, N'Officiating referee at Regional CBSE Athletics Meet at District Sports Complex; Section 21 PE supervised by Teacher 76 Neelam Menon.', N'APPROVED', 1, CAST('2026-10-12 15:00:00' AS DATETIME2(0)), 175, CAST('2026-10-13 10:00:00' AS DATETIME2(0)), 4);
     SET IDENTITY_INSERT teachers_schema.teacher_leave_application OFF;
 
     /* 3. Seed Teacher Leave Status History (Exact 1:1 Mapping) */
@@ -3925,6 +3925,7 @@ BEGIN TRY
             tla.teacher_leave_application_id,
             tla.leave_type,
             tla.leave_duration_type,
+            tla.half_day_session,
             tla.status,
             tla.reason,
             ROW_NUMBER() OVER (
@@ -3959,6 +3960,7 @@ BEGIN TRY
             tal.teacher_leave_application_id,
             tal.leave_type,
             tal.leave_duration_type,
+            tal.half_day_session,
             tal.status AS leave_status,
             tal.reason AS leave_reason,
             th.holiday_name,
@@ -4010,7 +4012,9 @@ BEGIN TRY
                 WHEN b.attendance_date < @TchAttToday AND b.var_seed % 47 = 0 AND b.leave_status IS NULL THEN NULL
                 WHEN b.attendance_date > @TchAttToday THEN NULL -- Future dates have no check-in
                 -- Today or Past Working Days:
-                WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN 
+                WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' AND b.half_day_session = N'FIRST_HALF' THEN
+                    CAST(CONCAT(b.attendance_date, ' 12:30:00') AS DATETIME2(0))
+                WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN
                     CAST(CONCAT(b.attendance_date, ' 08:15:00') AS DATETIME2(0))
                 WHEN b.var_seed % 29 = 0 AND b.leave_status IS NULL THEN 
                     CAST(CONCAT(b.attendance_date, ' ', CONVERT(VARCHAR(8), TIMEFROMPARTS(8, 45 + (b.var_seed % 10), 0, 0, 0), 108)) AS DATETIME2(0))
@@ -4030,7 +4034,9 @@ BEGIN TRY
                 WHEN b.attendance_date = @TchAttToday THEN NULL -- CRITICAL: TODAY CHECK-OUT IS NULL (IN PROGRESS!)
                 WHEN b.attendance_date > @TchAttToday THEN NULL -- FUTURE CHECK-OUT IS NULL
                 -- Past Working Days:
-                WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN 
+                WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' AND b.half_day_session = N'FIRST_HALF' THEN
+                    CAST(CONCAT(b.attendance_date, ' 16:30:00') AS DATETIME2(0))
+                WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN
                     CAST(CONCAT(b.attendance_date, ' 12:30:00') AS DATETIME2(0))
                 WHEN b.var_seed % 37 = 0 AND b.leave_status IS NULL THEN 
                     CAST(CONCAT(b.attendance_date, ' 15:30:00') AS DATETIME2(0))
@@ -4056,7 +4062,7 @@ BEGIN TRY
                 WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'FULL_DAY' THEN 
                     CONCAT(N'Approved Full-Day ', b.leave_type, N' Leave (App #', b.teacher_leave_application_id, N'): ', LEFT(b.leave_reason, 120))
                 WHEN b.leave_status = 'APPROVED' AND b.leave_duration_type = 'HALF_DAY' THEN 
-                    CONCAT(N'Approved Half-Day ', b.leave_type, N' Leave (App #', b.teacher_leave_application_id, N'): ', LEFT(b.leave_reason, 120))
+                    CONCAT(N'Approved Half-Day (', CASE WHEN b.half_day_session = N'FIRST_HALF' THEN N'First Half' ELSE N'Second Half' END, N') ', b.leave_type, N' Leave (App #', b.teacher_leave_application_id, N'): ', LEFT(b.leave_reason, 120))
                 WHEN b.leave_status = 'PENDING' THEN 
                     CONCAT(N'Unexcused faculty absence; ', b.leave_type, N' leave application #', b.teacher_leave_application_id, N' pending authorization.')
                 WHEN b.leave_status = 'REJECTED' THEN 
@@ -5621,6 +5627,12 @@ BEGIN TRY
 
     IF (SELECT COUNT(*) FROM teachers_schema.teacher_grievance_status_history) <> 12 
         THROW 51000, 'Expected exactly 12 teacher grievance status history records (1:1 with tickets).', 1;
+
+    IF EXISTS (
+        SELECT 1 FROM teachers_schema.teacher_leave_application
+        WHERE (leave_duration_type = N'HALF_DAY' AND (half_day_session IS NULL OR half_day_session NOT IN (N'FIRST_HALF', N'SECOND_HALF')))
+           OR (leave_duration_type <> N'HALF_DAY' AND half_day_session IS NOT NULL)
+    ) THROW 51000, 'Teacher leave application half_day_session validation failed.', 1;
 
     IF NOT EXISTS (SELECT 1 FROM teachers_schema.teacher_attendance)
         THROW 51000, 'Teacher daily attendance records must not be empty.', 1;

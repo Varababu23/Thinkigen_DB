@@ -304,15 +304,31 @@ def test_reconcile_leave_full_day():
 
 
 def test_reconcile_leave_half_day():
-    half_day_leave = {
+    half_day_first = {
         "teacher_leave_application_id": 102,
         "status": "APPROVED",
         "leave_duration_type": "HALF_DAY",
+        "half_day_session": "FIRST_HALF",
         "leave_type": "SICK",
     }
-    rec = TeacherAttendanceService.reconcile_leave_with_attendance(half_day_leave)
-    assert rec["attendance_status"] == AttendanceStatus.HALF_DAY
-    assert rec["leave_application_id"] == 102
+    rec_first = TeacherAttendanceService.reconcile_leave_with_attendance(half_day_first)
+    assert rec_first["attendance_status"] == AttendanceStatus.HALF_DAY
+    assert rec_first["leave_application_id"] == 102
+    assert rec_first["half_day_session"] == "FIRST_HALF"
+    assert "First Half" in rec_first["remarks"]
+
+    half_day_second = {
+        "teacher_leave_application_id": 103,
+        "status": "APPROVED",
+        "leave_duration_type": "HALF_DAY",
+        "half_day_session": "SECOND_HALF",
+        "leave_type": "CASUAL",
+    }
+    rec_second = TeacherAttendanceService.reconcile_leave_with_attendance(half_day_second)
+    assert rec_second["attendance_status"] == AttendanceStatus.HALF_DAY
+    assert rec_second["leave_application_id"] == 103
+    assert rec_second["half_day_session"] == "SECOND_HALF"
+    assert "Second Half" in rec_second["remarks"]
 
 
 def test_reconcile_leave_unapproved():

@@ -11332,6 +11332,7 @@ BEGIN TRY
             teacher_id                   BIGINT          NOT NULL,
             leave_type                   VARCHAR(30)     NOT NULL,
             leave_duration_type          VARCHAR(20)     NOT NULL,
+            half_day_session             NVARCHAR(20)    NULL,
             start_date                   DATE            NOT NULL,
             end_date                     DATE            NOT NULL,
             total_days                   DECIMAL(4, 1)   NOT NULL,
@@ -11349,14 +11350,18 @@ BEGIN TRY
                 (leave_type IN (N'SICK', N'CASUAL', N'PRIVILEGE', N'ON_DUTY', N'COMPENSATORY')),
             CONSTRAINT CK_teacher_leave_application_duration CHECK
                 (leave_duration_type IN (N'FULL_DAY', N'HALF_DAY')),
+            CONSTRAINT CK_teacher_leave_application_half_day_session CHECK
+                ((leave_duration_type = N'HALF_DAY'
+                  AND half_day_session IN (N'FIRST_HALF', N'SECOND_HALF'))
+                 OR (leave_duration_type <> N'HALF_DAY' AND half_day_session IS NULL)),
             CONSTRAINT CK_teacher_leave_application_status CHECK
                 (status IN (N'PENDING', N'APPROVED', N'REJECTED', N'CANCELLED')),
             CONSTRAINT CK_teacher_leave_application_dates CHECK (end_date >= start_date),
             CONSTRAINT CK_teacher_leave_application_total_days CHECK (total_days > 0.0),
             CONSTRAINT CK_teacher_leave_application_half_day CHECK
-                (leave_duration_type <> N'HALF_DAY' OR (start_date = end_date AND total_days = 0.5)),
+                (leave_duration_type <> N'HALF_DAY' OR (start_date = end_date AND total_days = 0.5 AND half_day_session IS NOT NULL)),
             CONSTRAINT CK_teacher_leave_application_full_day CHECK
-                (leave_duration_type <> N'FULL_DAY' OR total_days >= 1.0),
+                (leave_duration_type <> N'FULL_DAY' OR (total_days >= 1.0 AND half_day_session IS NULL)),
             
             -- Composite Tenant Foreign Keys
             CONSTRAINT FK_teacher_leave_application_school FOREIGN KEY (school_id)
@@ -11381,6 +11386,76 @@ BEGIN TRY
     END
     ELSE
     BEGIN
+        IF COL_LENGTH(N'teachers_schema.teacher_leave_application', N'half_day_session') IS NULL
+        BEGIN
+            PRINT N'Adding column half_day_session to existing teachers_schema.teacher_leave_application...';
+            ALTER TABLE teachers_schema.teacher_leave_application
+                ADD half_day_session NVARCHAR(20) NULL;
+        END;
+
+        EXEC sys.sp_executesql N'
+            UPDATE tla
+            SET tla.half_day_session = CASE
+                WHEN tla.leave_duration_type <> N''HALF_DAY'' THEN NULL
+                WHEN LOWER(tla.reason) LIKE N''%morning session%''
+                  OR LOWER(tla.reason) LIKE N''%first half%''
+                  OR LOWER(tla.reason) LIKE N''%morning half%''
+                  OR (LOWER(tla.reason) LIKE N''%morning%'' AND LOWER(tla.reason) NOT LIKE N''%afternoon%'')
+                THEN N''FIRST_HALF''
+                ELSE N''SECOND_HALF''
+            END
+            FROM teachers_schema.teacher_leave_application tla
+            WHERE (tla.leave_duration_type = N''HALF_DAY'' AND tla.half_day_session IS NULL)
+               OR (tla.leave_duration_type <> N''HALF_DAY'' AND tla.half_day_session IS NOT NULL);
+        ';
+
+        IF NOT EXISTS (
+            SELECT 1 FROM sys.check_constraints
+            WHERE name = N'CK_teacher_leave_application_half_day_session'
+              AND parent_object_id = OBJECT_ID(N'teachers_schema.teacher_leave_application')
+        )
+        BEGIN
+            EXEC sys.sp_executesql N'
+                ALTER TABLE teachers_schema.teacher_leave_application WITH CHECK
+                    ADD CONSTRAINT CK_teacher_leave_application_half_day_session CHECK
+                        ((leave_duration_type = N''HALF_DAY''
+                          AND half_day_session IN (N''FIRST_HALF'', N''SECOND_HALF''))
+                         OR (leave_duration_type <> N''HALF_DAY'' AND half_day_session IS NULL));
+            ';
+        END;
+
+        IF EXISTS (
+            SELECT 1 FROM sys.check_constraints
+            WHERE name = N'CK_teacher_leave_application_half_day'
+              AND parent_object_id = OBJECT_ID(N'teachers_schema.teacher_leave_application')
+              AND definition NOT LIKE N'%half_day_session%'
+        )
+        BEGIN
+            ALTER TABLE teachers_schema.teacher_leave_application
+                DROP CONSTRAINT CK_teacher_leave_application_half_day;
+            EXEC sys.sp_executesql N'
+                ALTER TABLE teachers_schema.teacher_leave_application WITH CHECK
+                    ADD CONSTRAINT CK_teacher_leave_application_half_day CHECK
+                        (leave_duration_type <> N''HALF_DAY'' OR (start_date = end_date AND total_days = 0.5 AND half_day_session IS NOT NULL));
+            ';
+        END;
+
+        IF EXISTS (
+            SELECT 1 FROM sys.check_constraints
+            WHERE name = N'CK_teacher_leave_application_full_day'
+              AND parent_object_id = OBJECT_ID(N'teachers_schema.teacher_leave_application')
+              AND definition NOT LIKE N'%half_day_session%'
+        )
+        BEGIN
+            ALTER TABLE teachers_schema.teacher_leave_application
+                DROP CONSTRAINT CK_teacher_leave_application_full_day;
+            EXEC sys.sp_executesql N'
+                ALTER TABLE teachers_schema.teacher_leave_application WITH CHECK
+                    ADD CONSTRAINT CK_teacher_leave_application_full_day CHECK
+                        (leave_duration_type <> N''FULL_DAY'' OR (total_days >= 1.0 AND half_day_session IS NULL));
+            ';
+        END;
+
         -- Idempotent check for FK_teacher_leave_application_allowance_scope if table existed previously
         IF NOT EXISTS (
             SELECT 1 FROM sys.foreign_keys 
@@ -11405,7 +11480,7 @@ BEGIN TRY
     BEGIN
         CREATE NONCLUSTERED INDEX IX_teacher_leave_application_teacher_year_status
             ON teachers_schema.teacher_leave_application (teacher_id, academic_year_id, status)
-            INCLUDE (leave_type, start_date, end_date, total_days);
+            INCLUDE (leave_type, leave_duration_type, half_day_session, start_date, end_date, total_days);
     END;
 
     -- Supporting index: Applications by school, branch, date range, and status
@@ -11417,7 +11492,7 @@ BEGIN TRY
     BEGIN
         CREATE NONCLUSTERED INDEX IX_teacher_leave_application_school_branch_dates
             ON teachers_schema.teacher_leave_application (school_id, branch_id, status, start_date, end_date)
-            INCLUDE (teacher_id, leave_type, total_days);
+            INCLUDE (teacher_id, leave_type, leave_duration_type, half_day_session, total_days);
     END;
 
     -- Filtered index: Active overlapping leave requests lookup
