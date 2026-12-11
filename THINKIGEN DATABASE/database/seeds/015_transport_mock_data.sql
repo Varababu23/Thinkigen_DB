@@ -543,6 +543,28 @@ BEGIN TRY
     SET IDENTITY_INSERT transport_schema.trip_passenger_attendance OFF;
     PRINT CONCAT(N'✔ Seeded transport_schema.trip_passenger_attendance (', @@ROWCOUNT, N' rows)');
 
+    IF OBJECT_ID(N'management_schema.management_staff', N'U') IS NOT NULL
+       AND EXISTS (
+           SELECT 1
+           FROM transport_schema.staff ts
+           INNER JOIN management_schema.management_staff ms ON ms.user_id = ts.user_id
+           WHERE ts.user_id IS NOT NULL
+       )
+    BEGIN
+        RAISERROR(N'Classification integrity error: transport_schema.staff user_id overlaps with management_schema.management_staff.', 16, 1);
+    END;
+
+    IF EXISTS (
+        SELECT 1
+        FROM transport_schema.staff ts
+        INNER JOIN security_schema.users u ON u.user_id = ts.user_id
+        WHERE ts.staff_type IN (N'DRIVER', N'ATTENDANT')
+          AND u.user_type <> N'TRANSPORT_STAFF'
+    )
+    BEGIN
+        RAISERROR(N'Classification integrity error: transport_schema.staff Drivers/Attendants must have users.user_type = TRANSPORT_STAFF.', 16, 1);
+    END;
+
     COMMIT TRANSACTION;
     PRINT N'================================================================================';
     PRINT N'TRANSPORT MOCK DATA SEEDING COMPLETED SUCCESSFULLY!';

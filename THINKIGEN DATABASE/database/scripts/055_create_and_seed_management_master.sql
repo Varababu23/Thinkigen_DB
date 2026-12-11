@@ -16,8 +16,8 @@
       - Unique employee_code per school (e.g. MGT-2026-001)
       - Professional profile fields: designation, department, qualification,
         joining date, office room number, emergency contacts, lifecycle status.
-   2. Seed authentic master records for existing management users (user_ids 1 to 21)
-      and institutional leadership (Chairman, Director, Controller of Exams, etc.).
+   2. Seed authentic master records for existing management users (user_ids 1..6
+      and 15..21, excluding transport drivers/attendants 7..14 in transport_schema.staff).
    3. Diagnostic summary and integrity assertions.
 
    IDEMPOTENCY:
@@ -159,7 +159,7 @@ GO
 -- ============================================================================
 -- 3. SEED MANAGEMENT MASTER RECORDS
 -- ============================================================================
-PRINT N'Seeding management staff master records for users 1 to 21...';
+PRINT N'Seeding management staff master records for users 1..6 and 15..21 (excluding drivers/attendants)...';
 
 DECLARE @DefaultSchoolId BIGINT = (SELECT TOP 1 school_id FROM management_schema.school ORDER BY school_id);
 DECLARE @DefaultBranch1  BIGINT = (SELECT TOP 1 branch_id FROM management_schema.branch WHERE school_id = @DefaultSchoolId ORDER BY branch_id);
@@ -198,14 +198,6 @@ BEGIN
         (4,  @DefaultSchoolId, @DefaultBranch2,  N'PRINCIPAL',            N'PRN-0002', N'Meenakshi', NULL,     N'Sundaram',    N'Campus Principal',            N'Academic Administration', N'prn_1204@schoolname.edu', N'+91 98450 11004', N'FEMALE', '2017-06-10', N'M.Phil, M.Ed, M.A English',       N'Principal Cabin P-02'),
         (5,  @DefaultSchoolId, @DefaultBranch1,  N'VICE_PRINCIPAL',       N'VPR-0001', N'Kavitha',   NULL,     N'Nair',        N'Vice Principal',              N'Academic Administration', N'vpr_1205@schoolname.edu', N'+91 98450 11005', N'FEMALE', '2019-07-01', N'M.Sc Chemistry, B.Ed',           N'Vice Principal Cabin VP-01'),
         (6,  @DefaultSchoolId, @DefaultBranch1,  N'TRANSPORT_MANAGER',    N'TRN-0001', N'Balram',    N'S.',    N'Singh',       N'Transport Manager',           N'Transportation',          N'trn_1206@schoolname.edu', N'+91 98450 11006', N'MALE',   '2020-01-10', N'Diploma in Automobile Engg',       N'Fleet Office FL-01'),
-        (7,  @DefaultSchoolId, @DefaultBranch1,  N'TRANSPORT_MANAGER',    N'TRN-0002', N'Dhanraj',   NULL,     N'Patil',       N'Assistant Transport Manager', N'Transportation',          N'trn_1207@schoolname.edu', N'+91 98450 11007', N'MALE',   '2021-02-15', N'B.A, Heavy Fleet Certification',  N'Fleet Office FL-02'),
-        (8,  @DefaultSchoolId, @DefaultBranch1,  N'TRANSPORT_MANAGER',    N'TRN-0003', N'Eshwar',    NULL,     N'Reddy',       N'Transport Supervisor',        N'Transportation',          N'trn_1208@schoolname.edu', N'+91 98450 11008', N'MALE',   '2021-08-01', N'B.Com, Logistics Certification',  N'Fleet Office FL-03'),
-        (9,  @DefaultSchoolId, @DefaultBranch2,  N'TRANSPORT_MANAGER',    N'TRN-0004', N'Farhan',    NULL,     N'Ahmed',       N'Campus Fleet Supervisor',     N'Transportation',          N'trn_1209@schoolname.edu', N'+91 98450 11009', N'MALE',   '2022-03-01', N'Diploma in Mech Engg',            N'Fleet Office FL-04'),
-        (10, @DefaultSchoolId, @DefaultBranch2,  N'TRANSPORT_MANAGER',    N'TRN-0005', N'Ganesh',    NULL,     N'Hegde',       N'Transport Coordinator',       N'Transportation',          N'trn_1210@schoolname.edu', N'+91 98450 11010', N'MALE',   '2022-06-15', N'B.Sc, Logistics',                 N'Fleet Office FL-05'),
-        (11, @DefaultSchoolId, @DefaultBranch2,  N'TRANSPORT_MANAGER',    N'TRN-0006', N'Harish',    NULL,     N'Kamat',       N'Transport Logistics Officer', N'Transportation',          N'trn_1211@schoolname.edu', N'+91 98450 11011', N'MALE',   '2022-09-01', N'B.A, Fleet Operations Cert',      N'Fleet Office FL-06'),
-        (12, @DefaultSchoolId, @DefaultBranch1,  N'TRANSPORT_MANAGER',    N'TRN-0007', N'Irfan',     NULL,     N'Khan',        N'Senior Route Coordinator',    N'Transportation',          N'trn_1212@schoolname.edu', N'+91 98450 11012', N'MALE',   '2023-01-15', N'B.Com, Transport Operations',     N'Fleet Office FL-07'),
-        (13, @DefaultSchoolId, @DefaultBranch1,  N'TRANSPORT_MANAGER',    N'TRN-0008', N'Jagdish',   NULL,     N'Prasad',      N'Fleet Safety Inspector',      N'Transportation',          N'trn_1213@schoolname.edu', N'+91 98450 11013', N'MALE',   '2023-05-10', N'Safety & Compliance Diploma',     N'Fleet Office FL-08'),
-        (14, @DefaultSchoolId, @DefaultBranch2,  N'TRANSPORT_MANAGER',    N'TRN-0009', N'Kiran',     NULL,     N'Kumar',       N'Transport Dispatcher',        N'Transportation',          N'trn_1214@schoolname.edu', N'+91 98450 11014', N'MALE',   '2023-08-01', N'B.A, Traffic Mgmt',               N'Fleet Office FL-09'),
         (15, @DefaultSchoolId, @DefaultBranch1,  N'FINANCE_OFFICER',      N'FIN-0001', N'Lakshmi',   N'P.',    N'Rao',         N'Chief Financial Officer',     N'Finance & Accounts',      N'fin_1215@schoolname.edu', N'+91 98450 11015', N'FEMALE', '2016-04-01', N'Chartered Accountant (FCA), M.Com', N'Finance Block F-01'),
         (16, @DefaultSchoolId, @DefaultBranch1,  N'FINANCE_OFFICER',      N'FIN-0002', N'Madhav',    NULL,     N'Bhat',        N'Senior Accounts Manager',     N'Finance & Accounts',      N'fin_1216@schoolname.edu', N'+91 98450 11016', N'MALE',   '2018-07-15', N'ICWA / CMA, B.Com',              N'Finance Block F-02'),
         (17, @DefaultSchoolId, @DefaultBranch2,  N'FINANCE_OFFICER',      N'FIN-0003', N'Nandini',   NULL,     N'Deshmukh',    N'Campus Finance Officer',      N'Finance & Accounts',      N'fin_1217@schoolname.edu', N'+91 98450 11017', N'FEMALE', '2020-09-01', N'M.Com, Tally Pro Certified',     N'Finance Block F-03'),
@@ -243,6 +235,20 @@ BEGIN
               WHERE d.school_id = b.school_id AND d.branch_id = b.branch_id AND d.role_department_name = tpl.role_department_name
           );
     END;
+
+    -- Remove any misclassified Driver/Attendant user mappings (7..14 or present in transport_schema.staff)
+    IF OBJECT_ID(N'transport_schema.staff', N'U') IS NOT NULL
+    BEGIN
+        DELETE ms
+        FROM management_schema.management_staff ms
+        INNER JOIN transport_schema.staff ts ON ts.user_id = ms.user_id
+        WHERE ms.user_id IS NOT NULL
+          AND ts.staff_type IN (N'DRIVER', N'ATTENDANT');
+    END;
+
+    DELETE FROM management_schema.management_staff
+    WHERE school_id = @DefaultSchoolId
+      AND user_id BETWEEN 7 AND 14;
 
     -- Insert seed rows if missing (linked via exact role_department_id)
     INSERT INTO management_schema.management_staff
@@ -300,7 +306,14 @@ BEGIN
         SELECT 1 FROM management_schema.management_staff ms
         WHERE ms.school_id = s.school_id
           AND (ms.employee_code = s.employee_code OR ms.user_id = s.user_id)
-    );
+    )
+      AND (
+          OBJECT_ID(N'transport_schema.staff', N'U') IS NULL
+          OR NOT EXISTS (
+              SELECT 1 FROM transport_schema.staff ts
+              WHERE ts.user_id = s.user_id
+          )
+      );
 
     PRINT N'  Inserted ' + CAST(@@ROWCOUNT AS NVARCHAR(10)) + N' management staff profile records.';
 END;

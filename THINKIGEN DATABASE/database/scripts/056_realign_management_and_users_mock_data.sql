@@ -5,19 +5,19 @@
    DATE:   2026-11-30
    
    PURPOSE:
-   1. Realize 3-letter role email standardization across all Management Staff:
-      - Admin:          adm_1201@schoolname.edu, adm_1202@schoolname.edu
-      - Principal:      prn_1203@schoolname.edu, prn_1204@schoolname.edu
-      - Vice Principal: vpr_1205@schoolname.edu
-      - Transport:      trn_1206@schoolname.edu .. trn_1214@schoolname.edu
-      - Finance:        fin_1215@schoolname.edu .. fin_1217@schoolname.edu
-      - Librarian:      lib_1218@schoolname.edu .. lib_1221@schoolname.edu
+   1. Realize 3-letter role email standardization across Management & Transport users:
+      - Admin:             adm_1201@schoolname.edu, adm_1202@schoolname.edu
+      - Principal:         prn_1203@schoolname.edu, prn_1204@schoolname.edu
+      - Vice Principal:    vpr_1205@schoolname.edu
+      - Transport Manager: trn_1206@schoolname.edu (management_staff)
+      - Transport Drivers/Attendants: trn_1207..trn_1214@schoolname.edu (transport_schema.staff)
+      - Finance:           fin_1215@schoolname.edu .. fin_1217@schoolname.edu
+      - Librarian:         lib_1218@schoolname.edu .. lib_1221@schoolname.edu
       (Seamlessly harmonized with tch_1201..1280 for Teachers and stu_1201..1600 for Students).
-   2. Synchronize management_schema.management_staff master table with:
+   2. Synchronize management_schema.management_staff master table (users 1..6, 15..21) with:
       - 1:1 user_id and email_address matching security_schema.users
       - Exact role employee codes (ADM-0001, PRN-0001, VPR-0001, TRN-0001, FIN-0001, LIB-0001)
-      - Authentic Indian names, designations, departments, phone numbers, and room numbers
-      - Branch scoping (Staff 1 NULL for Trust-wide Super Admin; campus branch for others).
+      - Ensuring Drivers & Attendants (users 7..14) remain exclusively in transport_schema.staff.
    3. Backfill security_schema.users registration columns:
       - registration_step = 'ENROLLED'
       - registration_status = 'COMPLETED'
@@ -169,15 +169,15 @@ user_type = CASE user_id
     WHEN 3 THEN N'PRINCIPAL'
     WHEN 4 THEN N'PRINCIPAL'
     WHEN 5 THEN N'VICE_PRINCIPAL'
-    WHEN 6 THEN N'TRANSPORT'
-    WHEN 7 THEN N'TRANSPORT'
-    WHEN 8 THEN N'TRANSPORT'
-    WHEN 9 THEN N'TRANSPORT'
-    WHEN 10 THEN N'TRANSPORT'
-    WHEN 11 THEN N'TRANSPORT'
-    WHEN 12 THEN N'TRANSPORT'
-    WHEN 13 THEN N'TRANSPORT'
-    WHEN 14 THEN N'TRANSPORT'
+    WHEN 6 THEN N'TRANSPORT_MANAGER'
+    WHEN 7 THEN N'TRANSPORT_STAFF'
+    WHEN 8 THEN N'TRANSPORT_STAFF'
+    WHEN 9 THEN N'TRANSPORT_STAFF'
+    WHEN 10 THEN N'TRANSPORT_STAFF'
+    WHEN 11 THEN N'TRANSPORT_STAFF'
+    WHEN 12 THEN N'TRANSPORT_STAFF'
+    WHEN 13 THEN N'TRANSPORT_STAFF'
+    WHEN 14 THEN N'TRANSPORT_STAFF'
     WHEN 15 THEN N'FINANCE'
     WHEN 16 THEN N'FINANCE'
     WHEN 17 THEN N'FINANCE'
@@ -255,14 +255,6 @@ BEGIN
         (4,  @DefaultSchoolId, @DefaultBranch2,  N'PRINCIPAL',            N'PRN-0002', N'Meenakshi', NULL,     N'Sundaram',    N'Campus Principal',            N'Academic Administration', N'prn_1204@schoolname.edu', N'+91 98450 11004', N'+91 98450 11904', N'FEMALE', '2017-06-10', N'M.Phil, M.Ed, M.A English',       N'Principal Cabin P-02'),
         (5,  @DefaultSchoolId, @DefaultBranch1,  N'VICE_PRINCIPAL',       N'VPR-0001', N'Kavitha',   NULL,     N'Nair',        N'Vice Principal',              N'Academic Administration', N'vpr_1205@schoolname.edu', N'+91 98450 11005', N'+91 98450 11905', N'FEMALE', '2019-07-01', N'M.Sc Chemistry, B.Ed',           N'Vice Principal Cabin VP-01'),
         (6,  @DefaultSchoolId, @DefaultBranch1,  N'TRANSPORT_MANAGER',    N'TRN-0001', N'Balram',    N'S.',    N'Singh',       N'Transport Manager',           N'Transportation',          N'trn_1206@schoolname.edu', N'+91 98450 11006', N'+91 98450 11906', N'MALE',   '2020-01-10', N'Diploma in Automobile Engg',       N'Fleet Office FL-01'),
-        (7,  @DefaultSchoolId, @DefaultBranch1,  N'TRANSPORT_MANAGER',    N'TRN-0002', N'Dhanraj',   NULL,     N'Patil',       N'Assistant Transport Manager', N'Transportation',          N'trn_1207@schoolname.edu', N'+91 98450 11007', N'+91 98450 11907', N'MALE',   '2021-02-15', N'B.A, Heavy Fleet Certification',  N'Fleet Office FL-02'),
-        (8,  @DefaultSchoolId, @DefaultBranch1,  N'TRANSPORT_MANAGER',    N'TRN-0003', N'Eshwar',    NULL,     N'Reddy',       N'Transport Supervisor',        N'Transportation',          N'trn_1208@schoolname.edu', N'+91 98450 11008', N'+91 98450 11908', N'MALE',   '2021-08-01', N'B.Com, Logistics Certification',  N'Fleet Office FL-03'),
-        (9,  @DefaultSchoolId, @DefaultBranch2,  N'TRANSPORT_MANAGER',    N'TRN-0004', N'Farhan',    NULL,     N'Ahmed',       N'Campus Fleet Supervisor',     N'Transportation',          N'trn_1209@schoolname.edu', N'+91 98450 11009', N'+91 98450 11909', N'MALE',   '2022-03-01', N'Diploma in Mech Engg',            N'Fleet Office FL-04'),
-        (10, @DefaultSchoolId, @DefaultBranch2,  N'TRANSPORT_MANAGER',    N'TRN-0005', N'Ganesh',    NULL,     N'Hegde',       N'Transport Coordinator',       N'Transportation',          N'trn_1210@schoolname.edu', N'+91 98450 11010', N'+91 98450 11910', N'MALE',   '2022-06-15', N'B.Sc, Logistics',                 N'Fleet Office FL-05'),
-        (11, @DefaultSchoolId, @DefaultBranch2,  N'TRANSPORT_MANAGER',    N'TRN-0006', N'Harish',    NULL,     N'Kamat',       N'Transport Logistics Officer', N'Transportation',          N'trn_1211@schoolname.edu', N'+91 98450 11011', N'+91 98450 11911', N'MALE',   '2022-09-01', N'B.A, Fleet Operations Cert',      N'Fleet Office FL-06'),
-        (12, @DefaultSchoolId, @DefaultBranch1,  N'TRANSPORT_MANAGER',    N'TRN-0007', N'Irfan',     NULL,     N'Khan',        N'Senior Route Coordinator',    N'Transportation',          N'trn_1212@schoolname.edu', N'+91 98450 11012', N'+91 98450 11912', N'MALE',   '2023-01-15', N'B.Com, Transport Operations',     N'Fleet Office FL-07'),
-        (13, @DefaultSchoolId, @DefaultBranch1,  N'TRANSPORT_MANAGER',    N'TRN-0008', N'Jagdish',   NULL,     N'Prasad',      N'Fleet Safety Inspector',      N'Transportation',          N'trn_1213@schoolname.edu', N'+91 98450 11013', N'+91 98450 11913', N'MALE',   '2023-05-10', N'Safety & Compliance Diploma',     N'Fleet Office FL-08'),
-        (14, @DefaultSchoolId, @DefaultBranch2,  N'TRANSPORT_MANAGER',    N'TRN-0009', N'Kiran',     NULL,     N'Kumar',       N'Transport Dispatcher',        N'Transportation',          N'trn_1214@schoolname.edu', N'+91 98450 11014', N'+91 98450 11914', N'MALE',   '2023-08-01', N'B.A, Traffic Mgmt',               N'Fleet Office FL-09'),
         (15, @DefaultSchoolId, @DefaultBranch1,  N'FINANCE_OFFICER',      N'FIN-0001', N'Lakshmi',   N'P.',    N'Rao',         N'Chief Financial Officer',     N'Finance & Accounts',      N'fin_1215@schoolname.edu', N'+91 98450 11015', N'+91 98450 11915', N'FEMALE', '2016-04-01', N'Chartered Accountant (FCA), M.Com', N'Finance Block F-01'),
         (16, @DefaultSchoolId, @DefaultBranch1,  N'FINANCE_OFFICER',      N'FIN-0002', N'Madhav',    NULL,     N'Bhat',        N'Senior Accounts Manager',     N'Finance & Accounts',      N'fin_1216@schoolname.edu', N'+91 98450 11016', N'+91 98450 11916', N'MALE',   '2018-07-15', N'ICWA / CMA, B.Com',              N'Finance Block F-02'),
         (17, @DefaultSchoolId, @DefaultBranch2,  N'FINANCE_OFFICER',      N'FIN-0003', N'Nandini',   NULL,     N'Deshmukh',    N'Campus Finance Officer',      N'Finance & Accounts',      N'fin_1217@schoolname.edu', N'+91 98450 11017', N'+91 98450 11917', N'FEMALE', '2020-09-01', N'M.Com, Tally Pro Certified',     N'Finance Block F-03'),
@@ -300,6 +292,20 @@ BEGIN
               WHERE d.school_id = b.school_id AND d.branch_id = b.branch_id AND d.role_department_name = tpl.role_department_name
           );
     END;
+
+    -- Remove any misclassified Driver/Attendant user mappings (7..14 or mapped in transport_schema.staff)
+    IF OBJECT_ID(N'transport_schema.staff', N'U') IS NOT NULL
+    BEGIN
+        DELETE ms
+        FROM management_schema.management_staff ms
+        INNER JOIN transport_schema.staff ts ON ts.user_id = ms.user_id
+        WHERE ms.user_id IS NOT NULL
+          AND ts.staff_type IN (N'DRIVER', N'ATTENDANT');
+    END;
+
+    DELETE FROM management_schema.management_staff
+    WHERE school_id = @DefaultSchoolId
+      AND user_id BETWEEN 7 AND 14;
 
     -- MERGE / UPDATE existing management_staff rows (with exact role_department_id)
     MERGE INTO management_schema.management_staff AS target
@@ -419,7 +425,7 @@ IF EXISTS (
     WHERE s.email_address <> u.email_address
 ) THROW 51003, 'Assertion Failed: Student email address does not match user account email.', 1;
 
--- Assertion 4: All 21 management accounts must have valid 3-letter role email prefixes
+-- Assertion 4: All 21 institutional & transport accounts (users 1..21) must have valid 3-letter role email prefixes
 IF EXISTS (
     SELECT 1 FROM security_schema.users u
     WHERE u.user_id BETWEEN 1 AND 21
@@ -429,7 +435,7 @@ IF EXISTS (
       AND u.email_address NOT LIKE 'trn_%@schoolname.edu'
       AND u.email_address NOT LIKE 'fin_%@schoolname.edu'
       AND u.email_address NOT LIKE 'lib_%@schoolname.edu'
-) THROW 51004, 'Assertion Failed: Management user email address does not conform to 3-letter role prefix standard.', 1;
+) THROW 51004, 'Assertion Failed: Institutional/transport user email address does not conform to 3-letter role prefix standard.', 1;
 
 -- Assertion 5: All active users must have registration attributes populated
 IF EXISTS (
@@ -443,7 +449,38 @@ IF EXISTS (
     WHERE is_active = 1 AND (identification_marks IS NULL OR ISJSON(identification_marks) <> 1)
 ) THROW 51006, 'Assertion Failed: Students found with missing or invalid identification marks JSON.', 1;
 
-PRINT N'  ALL 6 RELATIONAL CONSISTENCY ASSERTIONS PASSED!';
+-- Assertion 7: Zero user_id overlap between management_staff and transport_schema.staff
+IF OBJECT_ID(N'transport_schema.staff', N'U') IS NOT NULL
+   AND EXISTS (
+       SELECT 1
+       FROM management_schema.management_staff ms
+       INNER JOIN transport_schema.staff ts ON ts.user_id = ms.user_id
+       WHERE ms.user_id IS NOT NULL
+   ) THROW 51007, 'Assertion Failed: Overlapping user_id detected between management_staff and transport_schema.staff.', 1;
+
+-- Assertion 8: Transport user_type alignment with management_staff and transport_schema.staff
+IF EXISTS (
+    SELECT 1
+    FROM management_schema.management_staff ms
+    INNER JOIN security_schema.users u ON u.user_id = ms.user_id
+    WHERE ms.role_name = N'TRANSPORT_MANAGER'
+      AND u.user_type <> N'TRANSPORT_MANAGER'
+) THROW 51008, 'Assertion Failed: TRANSPORT_MANAGER in management_staff must have user_type = TRANSPORT_MANAGER.', 1;
+
+IF OBJECT_ID(N'transport_schema.staff', N'U') IS NOT NULL
+   AND EXISTS (
+       SELECT 1
+       FROM transport_schema.staff ts
+       INNER JOIN security_schema.users u ON u.user_id = ts.user_id
+       WHERE ts.staff_type IN (N'DRIVER', N'ATTENDANT')
+         AND u.user_type <> N'TRANSPORT_STAFF'
+   ) THROW 51009, 'Assertion Failed: DRIVER/ATTENDANT in transport_schema.staff must have user_type = TRANSPORT_STAFF.', 1;
+
+IF EXISTS (
+    SELECT 1 FROM security_schema.users WHERE user_type = N'TRANSPORT'
+) THROW 51010, 'Assertion Failed: Generic legacy user_type = TRANSPORT is not permitted.', 1;
+
+PRINT N'  ALL 8 RELATIONAL CONSISTENCY ASSERTIONS PASSED!';
 GO
 
 -- ============================================================================
@@ -456,18 +493,25 @@ PRINT N'========================================================================
 
 SELECT
     u.user_id,
-    ms.role_name,
+    u.user_type,
+    CASE
+        WHEN ms.management_staff_id IS NOT NULL THEN N'management_staff'
+        WHEN ts.staff_id IS NOT NULL THEN N'transport_schema.staff'
+        ELSE N'UNMAPPED'
+    END AS staff_table,
+    COALESCE(ms.role_name, ts.staff_type) AS role_or_staff_type,
     u.email_address  AS user_email,
     ms.email_address AS staff_email,
     ms.employee_code,
-    CONCAT(ms.first_name, N' ', ISNULL(ms.middle_name + N' ', N''), ms.last_name) AS full_name,
-    ms.designation,
+    COALESCE(CONCAT(ms.first_name, N' ', ISNULL(ms.middle_name + N' ', N''), ms.last_name), ts.staff_name) AS full_name,
+    COALESCE(ms.designation, ts.staff_type) AS designation,
     ISNULL(b.branch_name, N'-- TRUST WIDE --') AS branch_scope,
-    ms.status,
+    COALESCE(ms.status, ts.status) AS status,
     u.registration_status
 FROM security_schema.users u
-INNER JOIN management_schema.management_staff ms ON ms.user_id = u.user_id
-LEFT JOIN management_schema.branch b ON b.branch_id = ms.branch_id
+LEFT JOIN management_schema.management_staff ms ON ms.user_id = u.user_id
+LEFT JOIN transport_schema.staff ts ON ts.user_id = u.user_id
+LEFT JOIN management_schema.branch b ON b.branch_id = COALESCE(ms.branch_id, ts.branch_id)
 WHERE u.user_id BETWEEN 1 AND 21
 ORDER BY u.user_id;
 

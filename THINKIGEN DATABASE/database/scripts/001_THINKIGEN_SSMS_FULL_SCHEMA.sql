@@ -1,4 +1,4 @@
-﻿/*
+/*
     THINKIGEN ERP - Full SQL Server Schema
     Paste this entire file into SSMS and execute it as one query.
 
@@ -7891,6 +7891,18 @@ BEGIN
     CREATE NONCLUSTERED INDEX IX_vehicle_branch_status
         ON transport_schema.vehicle (school_id, branch_id, status, is_active)
         INCLUDE (vehicle_number, vehicle_name);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'UQ_transport_staff_user_id'
+      AND object_id = OBJECT_ID(N'transport_schema.staff')
+)
+BEGIN
+    CREATE UNIQUE NONCLUSTERED INDEX UQ_transport_staff_user_id
+        ON transport_schema.staff (user_id)
+        WHERE user_id IS NOT NULL;
 END;
 GO
 

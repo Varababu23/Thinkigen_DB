@@ -695,17 +695,24 @@ BEGIN TRY
         INSERT INTO security_schema.users
             (user_id, email_address, user_type, is_active, password_hash, password_plain_dev, password_set_at, failed_login_count, locked_until, last_login_at)
         VALUES
-            (6,  N'trn_1206@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
-            (7,  N'trn_1207@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
-            (8,  N'trn_1208@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
-            (9,  N'trn_1209@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
-            (10, N'trn_1210@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
-            (11, N'trn_1211@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
-            (12, N'trn_1212@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
-            (13, N'trn_1213@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
-            (14, N'trn_1214@schoolname.edu', N'TRANSPORT', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL);
+            (6,  N'trn_1206@schoolname.edu', N'TRANSPORT_MANAGER', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
+            (7,  N'trn_1207@schoolname.edu', N'TRANSPORT_STAFF',   1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
+            (8,  N'trn_1208@schoolname.edu', N'TRANSPORT_STAFF',   1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
+            (9,  N'trn_1209@schoolname.edu', N'TRANSPORT_STAFF',   1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
+            (10, N'trn_1210@schoolname.edu', N'TRANSPORT_STAFF',   1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
+            (11, N'trn_1211@schoolname.edu', N'TRANSPORT_STAFF',   1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
+            (12, N'trn_1212@schoolname.edu', N'TRANSPORT_STAFF',   1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
+            (13, N'trn_1213@schoolname.edu', N'TRANSPORT_STAFF',   1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL),
+            (14, N'trn_1214@schoolname.edu', N'TRANSPORT_STAFF',   1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL);
         SET IDENTITY_INSERT security_schema.users OFF;
     END;
+
+    -- Align legacy TRANSPORT user_type if pre-existing
+    UPDATE security_schema.users
+    SET user_type = CASE WHEN user_id = 6 THEN N'TRANSPORT_MANAGER' ELSE N'TRANSPORT_STAFF' END,
+        updated_at = SYSUTCDATETIME()
+    WHERE user_id BETWEEN 6 AND 14
+      AND user_type = N'TRANSPORT';
 
     -- Clean up previous mock entries from all transport tables in strict child-to-parent order
     DELETE FROM student_schema.transport_change_request;
@@ -1241,6 +1248,19 @@ SELECT 'Staff-User Mismatch', COUNT(*)
 FROM transport_schema.staff s
 LEFT JOIN security_schema.users u ON u.user_id = s.user_id
 WHERE u.user_id IS NULL
+UNION ALL
+-- 2B. Check staff - management_staff user_id overlap (MUST BE 0!)
+SELECT 'Staff-Management Overlap', COUNT(*)
+FROM transport_schema.staff s
+INNER JOIN management_schema.management_staff ms ON ms.user_id = s.user_id
+WHERE s.user_id IS NOT NULL
+UNION ALL
+-- 2C. Check staff - user_type alignment (MUST BE 0!)
+SELECT 'Staff-UserType Mismatch', COUNT(*)
+FROM transport_schema.staff s
+INNER JOIN security_schema.users u ON u.user_id = s.user_id
+WHERE s.staff_type IN (N'DRIVER', N'ATTENDANT')
+  AND u.user_type <> N'TRANSPORT_STAFF'
 UNION ALL
 -- 3. Check trip - driver mapping
 SELECT 'Trip-Driver Mismatch', COUNT(*)

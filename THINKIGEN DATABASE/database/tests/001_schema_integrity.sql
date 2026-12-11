@@ -218,6 +218,51 @@ IF NOT EXISTS (
     VALUES (N'transport_staff_role_department_fk', N'FK_transport_staff_role_department_branch_scope missing');
 
 IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'UQ_transport_staff_user_id'
+      AND object_id = OBJECT_ID(N'transport_schema.staff')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'transport_staff_user_id_uq', N'UQ_transport_staff_user_id filtered unique index missing on transport_schema.staff');
+
+IF EXISTS (
+    SELECT 1
+    FROM management_schema.management_staff ms
+    INNER JOIN transport_schema.staff ts ON ts.user_id = ms.user_id
+    WHERE ms.user_id IS NOT NULL
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'staff_user_classification_overlap', N'user_id overlap detected between management_schema.management_staff and transport_schema.staff');
+
+IF EXISTS (
+    SELECT 1
+    FROM management_schema.management_staff ms
+    INNER JOIN security_schema.users u ON u.user_id = ms.user_id
+    WHERE ms.role_name = N'TRANSPORT_MANAGER'
+      AND u.user_type <> N'TRANSPORT_MANAGER'
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'transport_manager_user_type_mismatch', N'management_staff TRANSPORT_MANAGER must map to users.user_type = TRANSPORT_MANAGER');
+
+IF EXISTS (
+    SELECT 1
+    FROM transport_schema.staff ts
+    INNER JOIN security_schema.users u ON u.user_id = ts.user_id
+    WHERE ts.staff_type IN (N'DRIVER', N'ATTENDANT')
+      AND u.user_type <> N'TRANSPORT_STAFF'
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'transport_staff_user_type_mismatch', N'transport_schema.staff DRIVER/ATTENDANT must map to users.user_type = TRANSPORT_STAFF');
+
+IF EXISTS (
+    SELECT 1
+    FROM security_schema.users
+    WHERE user_type = N'TRANSPORT'
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'legacy_transport_user_type', N'Legacy generic users.user_type = TRANSPORT is not permitted');
+
+IF NOT EXISTS (
     SELECT 1 FROM sys.foreign_keys
     WHERE name = N'FK_student_branch_scope'
       AND parent_object_id = OBJECT_ID(N'student_schema.student')

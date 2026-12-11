@@ -6,7 +6,7 @@ Central identity and authentication master for all individuals interacting with 
 
 Every user account maintains:
 1. Multi-tenant credentials and login audit tracking (`email_address`, `password_hash`, `failed_login_count`, `locked_until`, `last_login_at`).
-2. High-level user authorization category (`user_type` e.g. `ADMIN`, `PRINCIPAL`, `TEACHER`, `STUDENT`, `FINANCE`, `TRANSPORT`, `LIBRARIAN`).
+2. High-level user authorization category (`user_type` e.g. `ADMIN`, `PRINCIPAL`, `VICE_PRINCIPAL`, `TEACHER`, `STUDENT`, `FINANCE`, `TRANSPORT_MANAGER`, `TRANSPORT_STAFF`, `LIBRARIAN`).
 3. User registration and onboarding lifecycle tracking (`registration_step`, `registration_status`, `registration_completed_at`).
 
 ## Primary Key
