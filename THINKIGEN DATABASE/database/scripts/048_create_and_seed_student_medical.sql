@@ -133,7 +133,7 @@ GO
 -- ============================================================================
 PRINT N'-- Batch 2: Seeding realistic medical profiles for existing students...';
 
-DECLARE @AdminUserId BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'ADMIN' ORDER BY user_id ASC);
+DECLARE @AdminUserId BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'MANAGEMENT' ORDER BY user_id ASC);
 
 ;WITH MedicalProfiles AS (
     SELECT

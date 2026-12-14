@@ -204,7 +204,8 @@ BEGIN
         (18, @DefaultSchoolId, @DefaultBranch1,  N'LIBRARIAN',            N'LIB-0001', N'Omkar',     N'N.',    N'Joshi',       N'Chief Librarian',             N'Library Services',        N'lib_1218@schoolname.edu', N'+91 98450 11018', N'MALE',   '2017-06-01', N'M.Lib.I.Sc, Ph.D. (Library Sci)', N'Central Library L-01'),
         (19, @DefaultSchoolId, @DefaultBranch1,  N'LIBRARIAN',            N'LIB-0002', N'Padma',     NULL,     N'Venkatesh',   N'Senior Librarian',            N'Library Services',        N'lib_1219@schoolname.edu', N'+91 98450 11019', N'FEMALE', '2019-08-10', N'M.Lib.I.Sc, B.Sc',              N'Central Library L-02'),
         (20, @DefaultSchoolId, @DefaultBranch2,  N'LIBRARIAN',            N'LIB-0003', N'Qamar',     NULL,     N'Jahan',       N'Campus Librarian',            N'Library Services',        N'lib_1220@schoolname.edu', N'+91 98450 11020', N'FEMALE', '2021-04-15', N'M.Lib.I.Sc, B.A',              N'North Branch Lib L-03'),
-        (21, @DefaultSchoolId, @DefaultBranch2,  N'LIBRARIAN',            N'LIB-0004', N'Radha',     NULL,     N'Krishnan',    N'Assistant Librarian',         N'Library Services',        N'lib_1221@schoolname.edu', N'+91 98450 11021', N'FEMALE', '2022-07-01', N'B.Lib.I.Sc, B.Com',            N'North Branch Lib L-04');
+        (21, @DefaultSchoolId, @DefaultBranch2,  N'LIBRARIAN',            N'LIB-0004', N'Radha',     NULL,     N'Krishnan',    N'Assistant Librarian',         N'Library Services',        N'lib_1221@schoolname.edu', N'+91 98450 11021', N'FEMALE', '2022-07-01', N'B.Lib.I.Sc, B.Com',            N'North Branch Lib L-04'),
+        (22, @DefaultSchoolId, NULL,             N'SUPER_ADMIN',          N'SUP-0001', N'Vikramaditya', NULL,  N'Chakravarthy', N'Trust Super Administrator',   N'Information Technology',  N'sup_1222@schoolname.edu', N'+91 98450 11022', N'MALE',   '2017-04-01', N'M.Tech, MBA (Systems Management)', N'Trust Executive Suite EX-01');
 
     -- Ensure canonical departments exist for @DefaultSchoolId and branches before seeding staff
     IF OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
@@ -221,9 +222,9 @@ BEGIN
         FROM management_schema.branch b
         CROSS JOIN (
             VALUES
-                (N'ADM',  N'General Administration',  N'ADMIN'),
+                (N'ADM',  N'General Administration',  N'MANAGEMENT'),
                 (N'ACAD', N'Academic Administration', N'PRINCIPAL, VICE_PRINCIPAL'),
-                (N'TRN',  N'Transportation',          N'TRANSPORT'),
+                (N'TRN',  N'Transportation',          N'TRANSPORT_MANAGER, TRANSPORT_STAFF'),
                 (N'FIN',  N'Finance & Accounts',      N'FINANCE'),
                 (N'LIB',  N'Library Services',        N'LIBRARIAN'),
                 (N'TCH',  N'Teaching Faculty',        N'TEACHER'),

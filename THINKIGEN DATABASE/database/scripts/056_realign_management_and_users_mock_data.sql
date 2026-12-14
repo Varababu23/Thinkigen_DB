@@ -161,11 +161,12 @@ SET email_address = CASE user_id
     WHEN 19 THEN N'lib_1219@schoolname.edu'
     WHEN 20 THEN N'lib_1220@schoolname.edu'
     WHEN 21 THEN N'lib_1221@schoolname.edu'
+    WHEN 22 THEN N'sup_1222@schoolname.edu'
     ELSE email_address
 END,
 user_type = CASE user_id
-    WHEN 1 THEN N'ADMIN'
-    WHEN 2 THEN N'ADMIN'
+    WHEN 1 THEN N'MANAGEMENT'
+    WHEN 2 THEN N'MANAGEMENT'
     WHEN 3 THEN N'PRINCIPAL'
     WHEN 4 THEN N'PRINCIPAL'
     WHEN 5 THEN N'VICE_PRINCIPAL'
@@ -185,9 +186,30 @@ user_type = CASE user_id
     WHEN 19 THEN N'LIBRARIAN'
     WHEN 20 THEN N'LIBRARIAN'
     WHEN 21 THEN N'LIBRARIAN'
+    WHEN 22 THEN N'SUPER_ADMIN'
     ELSE user_type
 END
-WHERE user_id BETWEEN 1 AND 21;
+WHERE user_id BETWEEN 1 AND 22;
+
+IF NOT EXISTS (SELECT 1 FROM security_schema.users WHERE email_address = N'sup_1222@schoolname.edu')
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM security_schema.users WHERE user_id = 22)
+    BEGIN
+        SET IDENTITY_INSERT security_schema.users ON;
+        INSERT INTO security_schema.users
+            (user_id, email_address, user_type, is_active, password_hash, password_plain_dev, password_set_at, failed_login_count, locked_until, last_login_at, registration_step, registration_status, registration_completed_at)
+        VALUES
+            (22, N'sup_1222@schoolname.edu', N'SUPER_ADMIN', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL, N'ENROLLED', N'COMPLETED', '2026-04-01T08:00:00');
+        SET IDENTITY_INSERT security_schema.users OFF;
+    END
+    ELSE
+    BEGIN
+        INSERT INTO security_schema.users
+            (email_address, user_type, is_active, password_hash, password_plain_dev, password_set_at, failed_login_count, locked_until, last_login_at, registration_step, registration_status, registration_completed_at)
+        VALUES
+            (N'sup_1222@schoolname.edu', N'SUPER_ADMIN', 1, NULL, N'Test@12345', '2026-04-01T08:00:00', 0, NULL, NULL, N'ENROLLED', N'COMPLETED', '2026-04-01T08:00:00');
+    END;
+END;
 
 PRINT N'  Updated ' + CAST(@@ROWCOUNT AS NVARCHAR(10)) + N' management user accounts to 3-letter role prefixes.';
 
@@ -261,7 +283,8 @@ BEGIN
         (18, @DefaultSchoolId, @DefaultBranch1,  N'LIBRARIAN',            N'LIB-0001', N'Omkar',     N'N.',    N'Joshi',       N'Chief Librarian',             N'Library Services',        N'lib_1218@schoolname.edu', N'+91 98450 11018', N'+91 98450 11918', N'MALE',   '2017-06-01', N'M.Lib.I.Sc, Ph.D. (Library Sci)', N'Central Library L-01'),
         (19, @DefaultSchoolId, @DefaultBranch1,  N'LIBRARIAN',            N'LIB-0002', N'Padma',     NULL,     N'Venkatesh',   N'Senior Librarian',            N'Library Services',        N'lib_1219@schoolname.edu', N'+91 98450 11019', N'+91 98450 11919', N'FEMALE', '2019-08-10', N'M.Lib.I.Sc, B.Sc',              N'Central Library L-02'),
         (20, @DefaultSchoolId, @DefaultBranch2,  N'LIBRARIAN',            N'LIB-0003', N'Qamar',     NULL,     N'Jahan',       N'Campus Librarian',            N'Library Services',        N'lib_1220@schoolname.edu', N'+91 98450 11020', N'+91 98450 11920', N'FEMALE', '2021-04-15', N'M.Lib.I.Sc, B.A',              N'North Branch Lib L-03'),
-        (21, @DefaultSchoolId, @DefaultBranch2,  N'LIBRARIAN',            N'LIB-0004', N'Radha',     NULL,     N'Krishnan',    N'Assistant Librarian',         N'Library Services',        N'lib_1221@schoolname.edu', N'+91 98450 11021', N'+91 98450 11921', N'FEMALE', '2022-07-01', N'B.Lib.I.Sc, B.Com',            N'North Branch Lib L-04');
+        (21, @DefaultSchoolId, @DefaultBranch2,  N'LIBRARIAN',            N'LIB-0004', N'Radha',     NULL,     N'Krishnan',    N'Assistant Librarian',         N'Library Services',        N'lib_1221@schoolname.edu', N'+91 98450 11021', N'+91 98450 11921', N'FEMALE', '2022-07-01', N'B.Lib.I.Sc, B.Com',            N'North Branch Lib L-04'),
+        (22, @DefaultSchoolId, NULL,             N'SUPER_ADMIN',          N'SUP-0001', N'Vikramaditya', NULL,  N'Chakravarthy', N'Trust Super Administrator',   N'Information Technology',  N'sup_1222@schoolname.edu', N'+91 98450 11022', N'+91 98450 11922', N'MALE',   '2017-04-01', N'M.Tech, MBA (Systems Management)', N'Trust Executive Suite EX-01');
 
     -- Ensure canonical departments exist for @DefaultSchoolId and branches
     IF OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
@@ -278,9 +301,9 @@ BEGIN
         FROM management_schema.branch b
         CROSS JOIN (
             VALUES
-                (N'ADM',  N'General Administration',  N'ADMIN'),
+                (N'ADM',  N'General Administration',  N'MANAGEMENT'),
                 (N'ACAD', N'Academic Administration', N'PRINCIPAL, VICE_PRINCIPAL'),
-                (N'TRN',  N'Transportation',          N'TRANSPORT'),
+                (N'TRN',  N'Transportation',          N'TRANSPORT_MANAGER, TRANSPORT_STAFF'),
                 (N'FIN',  N'Finance & Accounts',      N'FINANCE'),
                 (N'LIB',  N'Library Services',        N'LIBRARIAN'),
                 (N'TCH',  N'Teaching Faculty',        N'TEACHER'),
@@ -291,6 +314,16 @@ BEGIN
               SELECT 1 FROM management_schema.department d
               WHERE d.school_id = b.school_id AND d.branch_id = b.branch_id AND d.role_department_name = tpl.role_department_name
           );
+
+        UPDATE management_schema.department
+        SET role = CASE role
+                WHEN N'ADMIN' THEN N'MANAGEMENT'
+                WHEN N'TRANSPORT' THEN N'TRANSPORT_MANAGER, TRANSPORT_STAFF'
+                ELSE role
+            END,
+            updated_at = SYSUTCDATETIME()
+        WHERE school_id = @DefaultSchoolId
+          AND role IN (N'ADMIN', N'TRANSPORT');
     END;
 
     -- Remove any misclassified Driver/Attendant user mappings (7..14 or mapped in transport_schema.staff)
@@ -425,11 +458,12 @@ IF EXISTS (
     WHERE s.email_address <> u.email_address
 ) THROW 51003, 'Assertion Failed: Student email address does not match user account email.', 1;
 
--- Assertion 4: All 21 institutional & transport accounts (users 1..21) must have valid 3-letter role email prefixes
+-- Assertion 4: All 22 institutional & transport accounts (users 1..22) must have valid 3-letter role email prefixes
 IF EXISTS (
     SELECT 1 FROM security_schema.users u
-    WHERE u.user_id BETWEEN 1 AND 21
+    WHERE u.user_id BETWEEN 1 AND 22
       AND u.email_address NOT LIKE 'adm_%@schoolname.edu'
+      AND u.email_address NOT LIKE 'sup_%@schoolname.edu'
       AND u.email_address NOT LIKE 'prn_%@schoolname.edu'
       AND u.email_address NOT LIKE 'vpr_%@schoolname.edu'
       AND u.email_address NOT LIKE 'trn_%@schoolname.edu'
@@ -479,6 +513,10 @@ IF OBJECT_ID(N'transport_schema.staff', N'U') IS NOT NULL
 IF EXISTS (
     SELECT 1 FROM security_schema.users WHERE user_type = N'TRANSPORT'
 ) THROW 51010, 'Assertion Failed: Generic legacy user_type = TRANSPORT is not permitted.', 1;
+
+IF EXISTS (
+    SELECT 1 FROM security_schema.users WHERE user_type = N'ADMIN'
+) THROW 51011, 'Assertion Failed: Legacy user_type = ADMIN is not permitted; must be MANAGEMENT.', 1;
 
 PRINT N'  ALL 8 RELATIONAL CONSISTENCY ASSERTIONS PASSED!';
 GO

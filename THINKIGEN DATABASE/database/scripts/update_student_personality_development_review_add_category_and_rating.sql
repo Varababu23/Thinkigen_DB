@@ -272,7 +272,7 @@ PRINT N'========================================================================
 BEGIN TRY
     BEGIN TRANSACTION;
 
-    DECLARE @AdminUserId BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'ADMIN' ORDER BY user_id ASC);
+    DECLARE @AdminUserId BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'MANAGEMENT' ORDER BY user_id ASC);
     IF @AdminUserId IS NULL
         SET @AdminUserId = (SELECT TOP 1 user_id FROM security_schema.users ORDER BY user_id ASC);
 

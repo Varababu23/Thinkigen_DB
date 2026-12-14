@@ -98,7 +98,7 @@ BEGIN TRY
     DECLARE @AdminUserId BIGINT;
     SELECT TOP 1 @AdminUserId = user_id
     FROM security_schema.users
-    WHERE user_type IN (N'ADMIN', N'PRINCIPAL')
+    WHERE user_type IN (N'MANAGEMENT', N'PRINCIPAL')
     ORDER BY user_id;
 
     DECLARE @SchoolIdAnn BIGINT, @BranchIdAnn BIGINT, @AcyrIdAnn BIGINT;

@@ -145,7 +145,7 @@ BEGIN TRY
     DECLARE @DefaultSchoolId BIGINT = (SELECT TOP 1 school_id FROM management_schema.school WHERE is_active = 1 ORDER BY school_id ASC);
     DECLARE @DefaultBranchId BIGINT = (SELECT TOP 1 branch_id FROM management_schema.branch WHERE is_active = 1 ORDER BY branch_id ASC);
     DECLARE @DefaultAcademicYearId BIGINT = (SELECT TOP 1 academic_year_id FROM management_schema.academic_year WHERE is_active = 1 ORDER BY is_current DESC, academic_year_id DESC);
-    DECLARE @AdminUserId BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'ADMIN' ORDER BY user_id ASC);
+    DECLARE @AdminUserId BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'MANAGEMENT' ORDER BY user_id ASC);
 
     IF @AdminUserId IS NULL
         SET @AdminUserId = (SELECT TOP 1 user_id FROM security_schema.users ORDER BY user_id ASC);

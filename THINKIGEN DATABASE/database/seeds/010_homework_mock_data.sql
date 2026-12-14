@@ -37,7 +37,7 @@ BEGIN TRY
     -- =========================================================================
     -- 1. RESOLVE EVALUATING TEACHER & ADMIN USERS
     -- =========================================================================
-    DECLARE @DefaultAdminUserId BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'ADMIN' ORDER BY user_id ASC);
+    DECLARE @DefaultAdminUserId BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'MANAGEMENT' ORDER BY user_id ASC);
     IF @DefaultAdminUserId IS NULL
         SET @DefaultAdminUserId = (SELECT TOP 1 user_id FROM security_schema.users ORDER BY user_id ASC);
 

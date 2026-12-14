@@ -35,7 +35,7 @@ def test_mock_data_consistency():
         assert len(applicant_matches) == 0, f"Found applicant email in {name}: {applicant_matches}"
     print("   [PASS] 0 legacy 'mgt_12' and 0 'applicant.' occurrences found across all scripts.")
 
-    print("\n2. Checking 3-letter role prefix patterns & staff classification (users 1..21)...")
+    print("\n2. Checking 3-letter role prefix patterns & staff classification (users 1..22)...")
     expected_management_prefixes = {
         1: ("adm_1201@schoolname.edu", "ADM-0001", "SUPER_ADMIN"),
         2: ("adm_1202@schoolname.edu", "ADM-0002", "ADMIN_OFFICER"),
@@ -50,6 +50,7 @@ def test_mock_data_consistency():
         19: ("lib_1219@schoolname.edu", "LIB-0002", "LIBRARIAN"),
         20: ("lib_1220@schoolname.edu", "LIB-0003", "LIBRARIAN"),
         21: ("lib_1221@schoolname.edu", "LIB-0004", "LIBRARIAN"),
+        22: ("sup_1222@schoolname.edu", "SUP-0001", "SUPER_ADMIN"),
     }
 
     expected_transport_staff = {
@@ -92,6 +93,25 @@ def test_mock_data_consistency():
         assert re.search(r"trn_12\d\d@schoolname\.edu'\s*,\s*N'TRANSPORT'", content) is None, f"Legacy N'TRANSPORT' user_type still found in {name}"
     assert re.search(r"WHEN\s+(?:6|7|8|9|10|11|12|13|14)\s+THEN\s+N'TRANSPORT'", content_056) is None, "Legacy N'TRANSPORT' user_type still found in 056"
     print("   [PASS] User 6 uses TRANSPORT_MANAGER and Users 7..14 use TRANSPORT_STAFF across 002, 056, and transport script.")
+
+    print("\n2C. Checking MANAGEMENT & SUPER_ADMIN user_type classification (users 1..2, 22)...")
+    for uid in (1, 2):
+        assert f"N'adm_12{uid:02d}@schoolname.edu',N'MANAGEMENT'" in content_002, f"002 missing MANAGEMENT for user {uid}"
+        assert f"WHEN {uid} THEN N'MANAGEMENT'" in content_056, f"056 missing MANAGEMENT for user {uid}"
+    assert "N'sup_1222@schoolname.edu',N'SUPER_ADMIN'" in content_002, "002 missing SUPER_ADMIN for user 22"
+    assert "WHEN 22 THEN N'SUPER_ADMIN'" in content_056, "056 missing SUPER_ADMIN for user 22"
+    assert re.search(r"adm_12\d\d@schoolname\.edu'\s*,\s*N'ADMIN'", content_002) is None, "Legacy N'ADMIN' user_type still found in 002"
+    assert re.search(r"WHEN\s+(?:1|2)\s+THEN\s+N'ADMIN'", content_056) is None, "Legacy N'ADMIN' user_type still found in 056"
+    print("   [PASS] Users 1..2 use MANAGEMENT and User 22 uses SUPER_ADMIN across 002 and 056.")
+
+    print("\n2D. Checking management_schema.department.role alignment with users.user_type...")
+    for name, content in [("002", content_002), ("055", content_055), ("056", content_056)]:
+        assert "N'General Administration',  N'MANAGEMENT'" in content, f"Script {name} missing MANAGEMENT role for General Administration"
+        assert "N'Transportation',          N'TRANSPORT_MANAGER, TRANSPORT_STAFF'" in content, f"Script {name} missing TRANSPORT_MANAGER, TRANSPORT_STAFF for Transportation"
+        assert "N'General Administration',  N'ADMIN'" not in content, f"Legacy ADMIN department role still found in {name}"
+        assert "N'Transportation',          N'TRANSPORT'" not in content, f"Legacy TRANSPORT department role still found in {name}"
+    assert "N'TRANSPORT_MANAGER, TRANSPORT_STAFF'" in content_transport, "transport script missing TRANSPORT_MANAGER, TRANSPORT_STAFF department role"
+    print("   [PASS] management_schema.department roles align with users.user_type across 002, 055, 056, and transport script.")
 
     print("\n3. Checking user registration column updates and assertions...")
     assert "registration_step = N'ENROLLED'" in content_056

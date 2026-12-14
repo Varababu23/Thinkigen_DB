@@ -1072,9 +1072,9 @@ BEGIN
     FROM management_schema.branch b
     CROSS JOIN (
         VALUES
-            (N'ADM',  N'General Administration',  N'ADMIN'),
+            (N'ADM',  N'General Administration',  N'MANAGEMENT'),
             (N'ACAD', N'Academic Administration', N'PRINCIPAL, VICE_PRINCIPAL'),
-            (N'TRN',  N'Transportation',          N'TRANSPORT'),
+            (N'TRN',  N'Transportation',          N'TRANSPORT_MANAGER, TRANSPORT_STAFF'),
             (N'FIN',  N'Finance & Accounts',      N'FINANCE'),
             (N'LIB',  N'Library Services',        N'LIBRARIAN'),
             (N'TCH',  N'Teaching Faculty',        N'TEACHER'),
@@ -5734,7 +5734,7 @@ IF OBJECT_ID(N'[transport_schema].[staff]', N'U') IS NOT NULL
    AND EXISTS (SELECT 1 FROM [transport_schema].[staff] WHERE [role_department_id] IS NULL)
 BEGIN
     INSERT INTO [management_schema].[department] ([school_id], [branch_id], [role_department_code], [role_department_name], [role])
-    SELECT DISTINCT ts.[school_id], ts.[branch_id], CONCAT(N'B', ts.[branch_id], N'-TRN'), N'Transportation', N'TRANSPORT'
+    SELECT DISTINCT ts.[school_id], ts.[branch_id], CONCAT(N'B', ts.[branch_id], N'-TRN'), N'Transportation', N'TRANSPORT_MANAGER, TRANSPORT_STAFF'
     FROM [transport_schema].[staff] ts
     WHERE NOT EXISTS (
         SELECT 1 FROM [management_schema].[department] d

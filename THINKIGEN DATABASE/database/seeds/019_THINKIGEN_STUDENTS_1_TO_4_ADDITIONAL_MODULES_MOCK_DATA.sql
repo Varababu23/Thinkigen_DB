@@ -98,7 +98,7 @@ BEGIN TRY
     DECLARE @AdminUserId BIGINT = (
         SELECT TOP 1 user_id 
         FROM security_schema.users 
-        WHERE user_type IN (N'ADMIN', N'PRINCIPAL') AND is_active = 1 
+        WHERE user_type IN (N'MANAGEMENT', N'PRINCIPAL') AND is_active = 1 
         ORDER BY user_id ASC
     );
     IF @AdminUserId IS NULL SET @AdminUserId = 1;

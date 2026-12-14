@@ -69,7 +69,7 @@ BEGIN TRY
     DECLARE @admin_user_id BIGINT;
     SELECT TOP 1 @admin_user_id = user_id
     FROM security_schema.users
-    WHERE user_type IN (N'ADMIN', N'PRINCIPAL')
+    WHERE user_type IN (N'MANAGEMENT', N'PRINCIPAL')
     ORDER BY user_id;
 
     DECLARE @school_id_ann  BIGINT;
@@ -227,7 +227,7 @@ BEGIN TRY
     DECLARE @sys_user BIGINT;
     SELECT TOP 1 @sys_user = user_id
     FROM security_schema.users
-    WHERE user_type IN (N'ADMIN', N'PRINCIPAL')
+    WHERE user_type IN (N'MANAGEMENT', N'PRINCIPAL')
     ORDER BY user_id;
 
     -- Branch 1: Athletics events (sport_event_id 1..6), classes 6-10 Section A

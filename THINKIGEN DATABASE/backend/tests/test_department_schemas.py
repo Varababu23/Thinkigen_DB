@@ -17,11 +17,11 @@ def test_department_code_normalizes_to_uppercase():
         branch_id=1,
         role_department_code="  b1-adm  ",
         role_department_name=" General Administration ",
-        role=" ADMIN ",
+        role=" MANAGEMENT ",
     )
     assert dept.role_department_code == "B1-ADM"
     assert dept.role_department_name == "General Administration"
-    assert dept.role == "ADMIN"
+    assert dept.role == "MANAGEMENT"
     assert dept.is_active is True
 
 
@@ -44,7 +44,7 @@ def test_department_rejects_short_or_blank_fields():
             branch_id=1,
             role_department_code="A",
             role_department_name="Test",
-            role="ADMIN",
+            role="MANAGEMENT",
         )
 
     with pytest.raises(ValidationError):

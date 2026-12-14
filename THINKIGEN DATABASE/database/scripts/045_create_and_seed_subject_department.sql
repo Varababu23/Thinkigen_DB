@@ -196,7 +196,7 @@ GO
 -- ============================================================================
 PRINT N'-- Batch 4: Seeding all 12 authentic Subject Departments with full JSON arrays...';
 
-DECLARE @AdminUserId BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'ADMIN' ORDER BY user_id ASC);
+DECLARE @AdminUserId BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'MANAGEMENT' ORDER BY user_id ASC);
 IF @AdminUserId IS NULL SET @AdminUserId = 1;
 
 ;WITH ExplicitDepartments AS (

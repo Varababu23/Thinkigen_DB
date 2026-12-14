@@ -69,7 +69,7 @@ BEGIN TRY
     DECLARE @AdminUserId BIGINT;
     SELECT TOP 1 @AdminUserId = user_id
     FROM security_schema.users
-    WHERE user_type = N'ADMIN' AND is_active = 1
+    WHERE user_type = N'MANAGEMENT' AND is_active = 1
     ORDER BY user_id ASC;
 
     IF @AdminUserId IS NULL

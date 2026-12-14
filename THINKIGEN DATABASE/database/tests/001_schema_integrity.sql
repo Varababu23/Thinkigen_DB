@@ -262,6 +262,43 @@ IF EXISTS (
     INSERT INTO #schema_test_failures (test_name, detail)
     VALUES (N'legacy_transport_user_type', N'Legacy generic users.user_type = TRANSPORT is not permitted');
 
+IF EXISTS (
+    SELECT 1
+    FROM management_schema.management_staff ms
+    INNER JOIN security_schema.users u ON u.user_id = ms.user_id
+    WHERE (ms.role_name IN (N'ADMIN_OFFICER', N'HR_ADMIN', N'IT_ADMIN') AND u.user_type <> N'MANAGEMENT')
+       OR (ms.role_name = N'SUPER_ADMIN' AND u.user_type NOT IN (N'MANAGEMENT', N'SUPER_ADMIN'))
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'management_user_type_mismatch', N'management_staff administrative roles must map to users.user_type = MANAGEMENT or SUPER_ADMIN');
+
+IF EXISTS (
+    SELECT 1
+    FROM security_schema.users u
+    LEFT JOIN management_schema.management_staff ms ON ms.user_id = u.user_id
+    LEFT JOIN management_schema.department d ON d.role_department_id = ms.role_department_id
+    WHERE u.user_type = N'SUPER_ADMIN'
+      AND (ms.management_staff_id IS NULL OR d.role <> N'SUPER_ADMIN')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'super_admin_department_mapping', N'users.user_type = SUPER_ADMIN must map via management_staff to department with role = SUPER_ADMIN');
+
+IF EXISTS (
+    SELECT 1
+    FROM security_schema.users
+    WHERE user_type = N'ADMIN'
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'legacy_admin_user_type', N'Legacy users.user_type = ADMIN is not permitted; must be MANAGEMENT');
+
+IF EXISTS (
+    SELECT 1
+    FROM management_schema.department
+    WHERE role IN (N'ADMIN', N'TRANSPORT')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'department_legacy_role', N'management_schema.department.role must align with users.user_type (MANAGEMENT / TRANSPORT_MANAGER, TRANSPORT_STAFF)');
+
 IF NOT EXISTS (
     SELECT 1 FROM sys.foreign_keys
     WHERE name = N'FK_student_branch_scope'

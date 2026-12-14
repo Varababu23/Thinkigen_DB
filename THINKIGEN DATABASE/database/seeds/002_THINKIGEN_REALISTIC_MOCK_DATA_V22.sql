@@ -187,13 +187,13 @@ BEGIN TRY
        ============================================================ */
     SET IDENTITY_INSERT security_schema.users ON;
 
-    -- 1.1 Management, Administrative & Transport Users (adm_, prn_, vpr_, trn_, fin_, lib_12XX@schoolname.edu)
-    --     Users 1..6, 15..21 -> management_schema.management_staff; Users 7..14 -> transport_schema.staff (4 Drivers, 4 Attendants)
+    -- 1.1 Management, Administrative & Transport Users (adm_, prn_, vpr_, trn_, fin_, lib_, sup_12XX@schoolname.edu)
+    --     Users 1..6, 15..22 -> management_schema.management_staff; Users 7..14 -> transport_schema.staff (4 Drivers, 4 Attendants)
     INSERT INTO security_schema.users
         (user_id,email_address,user_type,is_active,password_hash,password_plain_dev,password_set_at,failed_login_count,locked_until,last_login_at)
     VALUES
-        (1,N'adm_1201@schoolname.edu',N'ADMIN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (2,N'adm_1202@schoolname.edu',N'ADMIN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (1,N'adm_1201@schoolname.edu',N'MANAGEMENT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (2,N'adm_1202@schoolname.edu',N'MANAGEMENT',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
         (3,N'prn_1203@schoolname.edu',N'PRINCIPAL',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
         (4,N'prn_1204@schoolname.edu',N'PRINCIPAL',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
         (5,N'vpr_1205@schoolname.edu',N'VICE_PRINCIPAL',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
@@ -212,7 +212,8 @@ BEGIN TRY
         (18,N'lib_1218@schoolname.edu',N'LIBRARIAN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
         (19,N'lib_1219@schoolname.edu',N'LIBRARIAN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
         (20,N'lib_1220@schoolname.edu',N'LIBRARIAN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
-        (21,N'lib_1221@schoolname.edu',N'LIBRARIAN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL);
+        (21,N'lib_1221@schoolname.edu',N'LIBRARIAN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL),
+        (22,N'sup_1222@schoolname.edu',N'SUPER_ADMIN',1,NULL,N'Test@12345','2026-04-01T08:00:00',0,NULL,NULL);
 
     -- 1.2 Teachers (tch_1201@schoolname.edu to tch_1280@schoolname.edu)
     INSERT INTO security_schema.users
@@ -911,10 +912,10 @@ BEGIN TRY
     SET IDENTITY_INSERT management_schema.class_subject OFF;
 
     /* ============================================================
-       2.5. MANAGEMENT STAFF PROFILES (Users 1..6 and 15..21)
+       2.5. MANAGEMENT STAFF PROFILES (Users 1..6 and 15..22)
        Note: Operational Transport Drivers & Attendants (Users 7..14)
              are maintained exclusively in transport_schema.staff.
-       Management Emails: adm_, prn_, vpr_, trn_1206, fin_, lib_12XX@schoolname.edu
+       Management Emails: adm_, prn_, vpr_, trn_1206, fin_, lib_, sup_12XX@schoolname.edu
        ============================================================ */
     /* ============================================================
        2.1 INSTITUTIONAL DEPARTMENTS (15 Rows: School 1 Trust + Branch 1 + Branch 2)
@@ -924,16 +925,16 @@ BEGIN TRY
         (role_department_id, school_id, branch_id, role_department_code, role_department_name, role, is_active, created_by)
     VALUES
       (1,  1, NULL, N'S1-IT',   N'Information Technology',  N'SUPER_ADMIN',               1, 1),
-      (2,  1, 1,    N'B1-ADM',  N'General Administration',  N'ADMIN',                     1, 1),
+      (2,  1, 1,    N'B1-ADM',  N'General Administration',  N'MANAGEMENT',                1, 1),
       (3,  1, 1,    N'B1-ACAD', N'Academic Administration', N'PRINCIPAL, VICE_PRINCIPAL', 1, 1),
-      (4,  1, 1,    N'B1-TRN',  N'Transportation',          N'TRANSPORT',                 1, 1),
+      (4,  1, 1,    N'B1-TRN',  N'Transportation',          N'TRANSPORT_MANAGER, TRANSPORT_STAFF', 1, 1),
       (5,  1, 1,    N'B1-FIN',  N'Finance & Accounts',      N'FINANCE',                   1, 1),
       (6,  1, 1,    N'B1-LIB',  N'Library Services',        N'LIBRARIAN',                 1, 1),
       (7,  1, 1,    N'B1-TCH',  N'Teaching Faculty',        N'TEACHER',                   1, 1),
       (8,  1, 1,    N'B1-STU',  N'Student Affairs',         N'STUDENT',                   1, 1),
-      (9,  1, 2,    N'B2-ADM',  N'General Administration',  N'ADMIN',                     1, 1),
+      (9,  1, 2,    N'B2-ADM',  N'General Administration',  N'MANAGEMENT',                1, 1),
       (10, 1, 2,    N'B2-ACAD', N'Academic Administration', N'PRINCIPAL, VICE_PRINCIPAL', 1, 1),
-      (11, 1, 2,    N'B2-TRN',  N'Transportation',          N'TRANSPORT',                 1, 1),
+      (11, 1, 2,    N'B2-TRN',  N'Transportation',          N'TRANSPORT_MANAGER, TRANSPORT_STAFF', 1, 1),
       (12, 1, 2,    N'B2-FIN',  N'Finance & Accounts',      N'FINANCE',                   1, 1),
       (13, 1, 2,    N'B2-LIB',  N'Library Services',        N'LIBRARIAN',                 1, 1),
       (14, 1, 2,    N'B2-TCH',  N'Teaching Faculty',        N'TEACHER',                   1, 1),
@@ -958,7 +959,8 @@ BEGIN TRY
       (10,18,1,1,6,N'LIBRARIAN',N'LIB-0001',N'Omkar',N'N.',N'Joshi',N'Chief Librarian',N'Library Services',N'lib_1218@schoolname.edu',N'+91 98450 11018',N'+91 98450 11918',N'MALE','2017-06-01',N'M.Lib.I.Sc, Ph.D. (Library Sci)',N'Central Library L-01',N'ACTIVE',1,1),
       (11,19,1,1,6,N'LIBRARIAN',N'LIB-0002',N'Padma',NULL,N'Venkatesh',N'Senior Librarian',N'Library Services',N'lib_1219@schoolname.edu',N'+91 98450 11019',N'+91 98450 11919',N'FEMALE','2019-08-10',N'M.Lib.I.Sc, B.Sc',N'Central Library L-02',N'ACTIVE',1,1),
       (12,20,1,2,13,N'LIBRARIAN',N'LIB-0003',N'Qamar',NULL,N'Jahan',N'Campus Librarian',N'Library Services',N'lib_1220@schoolname.edu',N'+91 98450 11020',N'+91 98450 11920',N'FEMALE','2021-04-15',N'M.Lib.I.Sc, B.A',N'North Branch Lib L-03',N'ACTIVE',1,1),
-      (13,21,1,2,13,N'LIBRARIAN',N'LIB-0004',N'Radha',NULL,N'Krishnan',N'Assistant Librarian',N'Library Services',N'lib_1221@schoolname.edu',N'+91 98450 11021',N'+91 98450 11921',N'FEMALE','2022-07-01',N'B.Lib.I.Sc, B.Com',N'North Branch Lib L-04',N'ACTIVE',1,1);
+      (13,21,1,2,13,N'LIBRARIAN',N'LIB-0004',N'Radha',NULL,N'Krishnan',N'Assistant Librarian',N'Library Services',N'lib_1221@schoolname.edu',N'+91 98450 11021',N'+91 98450 11921',N'FEMALE','2022-07-01',N'B.Lib.I.Sc, B.Com',N'North Branch Lib L-04',N'ACTIVE',1,1),
+      (14,22,1,NULL,1,N'SUPER_ADMIN',N'SUP-0001',N'Vikramaditya',NULL,N'Chakravarthy',N'Trust Super Administrator',N'Information Technology',N'sup_1222@schoolname.edu',N'+91 98450 11022',N'+91 98450 11922',N'MALE','2017-04-01',N'M.Tech, MBA (Systems Management)',N'Trust Executive Suite EX-01',N'ACTIVE',1,1);
     SET IDENTITY_INSERT management_schema.management_staff OFF;
 
     /* ============================================================
@@ -5507,9 +5509,10 @@ BEGIN TRY
 
     IF EXISTS (
       SELECT 1 FROM security_schema.users
-      WHERE user_type IN (N'ADMIN', N'PRINCIPAL', N'VICE_PRINCIPAL', N'TRANSPORT_MANAGER', N'TRANSPORT_STAFF', N'FINANCE', N'LIBRARIAN')
+      WHERE user_type IN (N'MANAGEMENT', N'SUPER_ADMIN', N'PRINCIPAL', N'VICE_PRINCIPAL', N'TRANSPORT_MANAGER', N'TRANSPORT_STAFF', N'FINANCE', N'LIBRARIAN')
         AND (
-            (user_type = N'ADMIN' AND email_address NOT LIKE N'adm_%@schoolname.edu') OR
+            (user_type = N'MANAGEMENT' AND email_address NOT LIKE N'adm_%@schoolname.edu') OR
+            (user_type = N'SUPER_ADMIN' AND email_address NOT LIKE N'sup_%@schoolname.edu') OR
             (user_type = N'PRINCIPAL' AND email_address NOT LIKE N'prn_%@schoolname.edu') OR
             (user_type = N'VICE_PRINCIPAL' AND email_address NOT LIKE N'vpr_%@schoolname.edu') OR
             (user_type = N'TRANSPORT_MANAGER' AND email_address NOT LIKE N'trn_%@schoolname.edu') OR
@@ -5517,12 +5520,30 @@ BEGIN TRY
             (user_type = N'FINANCE' AND email_address NOT LIKE N'fin_%@schoolname.edu') OR
             (user_type = N'LIBRARIAN' AND email_address NOT LIKE N'lib_%@schoolname.edu')
         )
-    ) THROW 51000, 'Management/Transport email standard validation failed: must match 3-letter role prefix (adm_, prn_, vpr_, trn_, fin_, lib_XXXX@schoolname.edu)', 1;
+    ) THROW 51000, 'Management/Transport email standard validation failed: must match 3-letter role prefix (adm_, sup_, prn_, vpr_, trn_, fin_, lib_XXXX@schoolname.edu)', 1;
 
     IF EXISTS (
       SELECT 1 FROM security_schema.users
       WHERE user_type = N'TRANSPORT'
     ) THROW 51000, 'Legacy generic user_type TRANSPORT is not allowed; must be TRANSPORT_MANAGER or TRANSPORT_STAFF.', 1;
+
+    IF EXISTS (
+      SELECT 1 FROM security_schema.users
+      WHERE user_type = N'ADMIN'
+    ) THROW 51000, 'Legacy user_type ADMIN is not allowed; must be MANAGEMENT.', 1;
+
+    IF EXISTS (
+      SELECT 1 FROM management_schema.department
+      WHERE role IN (N'ADMIN', N'TRANSPORT')
+    ) THROW 51000, 'Department role must align with users.user_type (MANAGEMENT / TRANSPORT_MANAGER, TRANSPORT_STAFF).', 1;
+
+    IF EXISTS (
+      SELECT 1 FROM security_schema.users u
+      LEFT JOIN management_schema.management_staff ms ON ms.user_id = u.user_id
+      LEFT JOIN management_schema.department d ON d.role_department_id = ms.role_department_id
+      WHERE u.user_type = N'SUPER_ADMIN'
+        AND (ms.management_staff_id IS NULL OR d.role <> N'SUPER_ADMIN')
+    ) THROW 51000, 'SUPER_ADMIN users must map via management_staff to a department with role = SUPER_ADMIN.', 1;
 
     /* 5. User-to-Domain Mapping Consistency */
     IF EXISTS (

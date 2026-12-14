@@ -749,7 +749,7 @@ BEGIN TRY
     IF OBJECT_ID(N'management_schema.department', N'U') IS NOT NULL
     BEGIN
         INSERT INTO management_schema.department (school_id, branch_id, role_department_code, role_department_name, role, is_active, created_by)
-        SELECT b.school_id, b.branch_id, CONCAT(N'B', b.branch_id, N'-TRN'), N'Transportation', N'TRANSPORT', 1, 1
+        SELECT b.school_id, b.branch_id, CONCAT(N'B', b.branch_id, N'-TRN'), N'Transportation', N'TRANSPORT_MANAGER, TRANSPORT_STAFF', 1, 1
         FROM management_schema.branch b
         WHERE b.school_id = 1 AND b.branch_id IN (1, 2)
           AND NOT EXISTS (

@@ -424,7 +424,7 @@ BEGIN TRY
         (N'PE', 7, N'OTHER', N'Yoga Asana Demonstration & Flexibility Test Evaluation', 15.00,
          N'["pe_ch_003"]', N'["Yoga & Flexibility Training"]', N'["pe_topic_007","pe_topic_009"]', N'["Basic Yoga Postures","Flexibility Exercises"]');
 
-    DECLARE @DefaultAdminUserId BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'ADMIN' ORDER BY user_id ASC);
+    DECLARE @DefaultAdminUserId BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'MANAGEMENT' ORDER BY user_id ASC);
     IF @DefaultAdminUserId IS NULL
         SET @DefaultAdminUserId = (SELECT TOP 1 user_id FROM security_schema.users ORDER BY user_id ASC);
 
@@ -497,7 +497,7 @@ PRINT N'-- Batch 5: Seeding student assessment results up to today for all stude
 
 BEGIN TRANSACTION;
 BEGIN TRY
-    DECLARE @DefaultAdminUserId BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'ADMIN' ORDER BY user_id ASC);
+    DECLARE @DefaultAdminUserId BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'MANAGEMENT' ORDER BY user_id ASC);
     IF @DefaultAdminUserId IS NULL
         SET @DefaultAdminUserId = (SELECT TOP 1 user_id FROM security_schema.users ORDER BY user_id ASC);
 

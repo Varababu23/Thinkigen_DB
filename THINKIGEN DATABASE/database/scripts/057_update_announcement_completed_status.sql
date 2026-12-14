@@ -146,7 +146,7 @@ BEGIN TRY
     DECLARE @NowUtc DATETIME2(0) = SYSUTCDATETIME();
     DECLARE @TodayUtc DATE = CAST(@NowUtc AS DATE);
     DECLARE @AdminId BIGINT = COALESCE(
-        (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type IN (N'ADMIN', N'PRINCIPAL') ORDER BY user_id ASC),
+        (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type IN (N'MANAGEMENT', N'PRINCIPAL') ORDER BY user_id ASC),
         (SELECT TOP 1 user_id FROM security_schema.users ORDER BY user_id ASC)
     );
 

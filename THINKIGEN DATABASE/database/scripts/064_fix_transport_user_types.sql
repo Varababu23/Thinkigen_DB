@@ -12,7 +12,7 @@
       - Operational Drivers and Attendants (transport_schema.staff with
         staff_type IN (N'DRIVER', N'ATTENDANT'))
         -> user_type = N'TRANSPORT_STAFF'
-   2. Preserve all unrelated user_types (ADMIN, PRINCIPAL, VICE_PRINCIPAL, FINANCE,
+   2. Preserve all unrelated user_types (MANAGEMENT, PRINCIPAL, VICE_PRINCIPAL, FINANCE,
       LIBRARIAN, TEACHER, STUDENT, etc.), user_ids, and foreign keys.
    3. Verify zero legacy N'TRANSPORT' rows, zero mismatched staff associations, and
       zero orphaned records inside an atomic transaction (no extra tables created).

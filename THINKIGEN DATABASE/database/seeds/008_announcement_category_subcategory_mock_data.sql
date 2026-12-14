@@ -37,8 +37,8 @@ BEGIN TRY
     -- =========================================================================
     -- 1. DYNAMIC USER RESOLUTION (ADMIN & TEACHER USERS)
     -- =========================================================================
-    DECLARE @AdminUserId1 BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'ADMIN' ORDER BY user_id ASC);
-    DECLARE @AdminUserId2 BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'ADMIN' ORDER BY user_id DESC);
+    DECLARE @AdminUserId1 BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'MANAGEMENT' ORDER BY user_id ASC);
+    DECLARE @AdminUserId2 BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'MANAGEMENT' ORDER BY user_id DESC);
     DECLARE @TeacherUserId1 BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'TEACHER' ORDER BY user_id ASC);
     DECLARE @TeacherUserId2 BIGINT = (SELECT TOP 1 user_id FROM security_schema.users WHERE user_type = N'TEACHER' ORDER BY user_id DESC);
 

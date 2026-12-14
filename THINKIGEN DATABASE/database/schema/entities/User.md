@@ -6,7 +6,7 @@ Central identity and authentication master for all individuals interacting with 
 
 Every user account maintains:
 1. Multi-tenant credentials and login audit tracking (`email_address`, `password_hash`, `failed_login_count`, `locked_until`, `last_login_at`).
-2. High-level user authorization category (`user_type` e.g. `ADMIN`, `PRINCIPAL`, `VICE_PRINCIPAL`, `TEACHER`, `STUDENT`, `FINANCE`, `TRANSPORT_MANAGER`, `TRANSPORT_STAFF`, `LIBRARIAN`).
+2. High-level user authorization category (`user_type` e.g. `MANAGEMENT`, `SUPER_ADMIN`, `PRINCIPAL`, `VICE_PRINCIPAL`, `TEACHER`, `STUDENT`, `FINANCE`, `TRANSPORT_MANAGER`, `TRANSPORT_STAFF`, `LIBRARIAN`).
 3. User registration and onboarding lifecycle tracking (`registration_step`, `registration_status`, `registration_completed_at`).
 
 ## Primary Key
@@ -19,7 +19,7 @@ Every user account maintains:
 |--------|------|------|---------|---------------------|
 | user_id | BIGINT | NO | IDENTITY | Primary key |
 | email_address | NVARCHAR(254) | NO | — | Unique login email |
-| user_type | NVARCHAR(30) | NO | — | User role: `ADMIN`, `PRINCIPAL`, `TEACHER`, `STUDENT`, etc. |
+| user_type | NVARCHAR(30) | NO | — | User role: `MANAGEMENT`, `SUPER_ADMIN`, `PRINCIPAL`, `TEACHER`, `STUDENT`, etc. |
 | is_active | BIT | NO | 1 | Account active flag |
 | password_hash | NVARCHAR(255) | YES | NULL | Password hash (bcrypt/argon2 in FastAPI) |
 | password_plain_dev | NVARCHAR(255) | YES | NULL | Dev-only plain password (remove in production) |

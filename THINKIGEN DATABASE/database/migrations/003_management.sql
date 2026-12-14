@@ -819,9 +819,9 @@ BEGIN
     FROM management_schema.branch b
     CROSS JOIN (
         VALUES
-            (N'ADM',  N'General Administration',  N'ADMIN'),
+            (N'ADM',  N'General Administration',  N'MANAGEMENT'),
             (N'ACAD', N'Academic Administration', N'PRINCIPAL, VICE_PRINCIPAL'),
-            (N'TRN',  N'Transportation',          N'TRANSPORT'),
+            (N'TRN',  N'Transportation',          N'TRANSPORT_MANAGER, TRANSPORT_STAFF'),
             (N'FIN',  N'Finance & Accounts',      N'FINANCE'),
             (N'LIB',  N'Library Services',        N'LIBRARIAN'),
             (N'TCH',  N'Teaching Faculty',        N'TEACHER'),

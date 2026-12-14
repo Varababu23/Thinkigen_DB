@@ -27,7 +27,7 @@ BEGIN
     VALUES
     (
         N'admin@thinkigen.local',
-        N'ADMIN',
+        N'MANAGEMENT',
         N'Admin@123',
         SYSUTCDATETIME()
     );
