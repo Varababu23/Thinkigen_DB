@@ -18,9 +18,13 @@ from app.schemas.section import (
 
 def test_section_create_with_defaults():
     section = SectionCreate(
+        school_id=1,
+        branch_id=1,
         class_id=1,
         section_name="A",
     )
+    assert section.school_id == 1
+    assert section.branch_id == 1
     assert section.class_id == 1
     assert section.section_name == "A"
     assert section.room_number is None
@@ -30,6 +34,8 @@ def test_section_create_with_defaults():
 
 def test_section_create_with_room_and_capacity():
     section = SectionCreate(
+        school_id=1,
+        branch_id=1,
         class_id=6,
         section_name="A",
         room_number="201",
@@ -41,6 +47,8 @@ def test_section_create_with_room_and_capacity():
 
 def test_section_create_with_room_202():
     section = SectionCreate(
+        school_id=1,
+        branch_id=1,
         class_id=6,
         section_name="B",
         room_number="202",
@@ -53,6 +61,8 @@ def test_section_create_with_room_202():
 def test_section_capacity_zero_or_negative_invalid():
     with pytest.raises(ValidationError):
         SectionCreate(
+            school_id=1,
+            branch_id=1,
             class_id=1,
             section_name="A",
             capacity=0,
@@ -60,6 +70,8 @@ def test_section_capacity_zero_or_negative_invalid():
 
     with pytest.raises(ValidationError):
         SectionCreate(
+            school_id=1,
+            branch_id=1,
             class_id=1,
             section_name="A",
             capacity=-5,
@@ -69,9 +81,29 @@ def test_section_capacity_zero_or_negative_invalid():
 def test_section_capacity_exceeding_max_invalid():
     with pytest.raises(ValidationError):
         SectionCreate(
+            school_id=1,
+            branch_id=1,
             class_id=1,
             section_name="A",
             capacity=151,
+        )
+
+
+def test_section_school_or_branch_id_invalid():
+    with pytest.raises(ValidationError):
+        SectionCreate(
+            school_id=0,
+            branch_id=1,
+            class_id=1,
+            section_name="A",
+        )
+
+    with pytest.raises(ValidationError):
+        SectionCreate(
+            school_id=1,
+            branch_id=0,
+            class_id=1,
+            section_name="A",
         )
 
 
@@ -88,6 +120,8 @@ def test_section_update_partial():
 def test_section_response_serialization():
     payload = {
         "section_id": 11,
+        "school_id": 1,
+        "branch_id": 1,
         "class_id": 6,
         "section_name": "A",
         "room_number": "201",
@@ -107,6 +141,8 @@ def test_section_response_serialization():
 def test_section_room_utilization_view():
     view = SectionRoomUtilizationView(
         section_id=11,
+        school_id=1,
+        branch_id=1,
         class_id=6,
         class_name="Class 6",
         section_name="A",

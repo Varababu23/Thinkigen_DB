@@ -20,6 +20,8 @@ def _clean_optional_string(v: Optional[str]) -> Optional[str]:
 class SectionBase(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    school_id: int = Field(..., ge=1, description="School tenant ID")
+    branch_id: int = Field(..., ge=1, description="Branch campus ID")
     class_id: int = Field(..., ge=1, description="Associated school class ID")
     section_name: str = Field(..., min_length=1, max_length=50, description="Section identifier (e.g., 'A', 'B')")
     room_number: Optional[str] = Field(None, max_length=50, description="Physical homeroom/classroom number (e.g., '201', '202')")
@@ -48,6 +50,8 @@ class SectionCreate(SectionBase):
 class SectionUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    school_id: Optional[int] = Field(None, ge=1)
+    branch_id: Optional[int] = Field(None, ge=1)
     class_id: Optional[int] = Field(None, ge=1)
     section_name: Optional[str] = Field(None, min_length=1, max_length=50)
     room_number: Optional[str] = Field(None, max_length=50)
@@ -86,6 +90,8 @@ class SectionRoomUtilizationView(BaseModel):
     model_config = ConfigDict(from_attributes=True, extra="ignore")
 
     section_id: int
+    school_id: int
+    branch_id: int
     class_id: int
     class_name: str
     section_name: str

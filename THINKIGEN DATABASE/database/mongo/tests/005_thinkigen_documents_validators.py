@@ -9,6 +9,8 @@ ADMIN_MIG = ROOT / "scripts" / "023_update_thinkigen_documents_admin_student_fie
 ADMIN_ROL = ROOT / "scripts" / "023_rollback_thinkigen_documents_admin_student_fields.js"
 COPIES_MIG = ROOT / "scripts" / "026_migrate_thinkigen_documents_student_copies.js"
 COPIES_ROL = ROOT / "scripts" / "026_rollback_thinkigen_documents_student_copies.js"
+FIX_045_MIG = ROOT / "scripts" / "045_fix_thinkigen_documents_pending_upload_and_checksum.js"
+FIX_046_MIG = ROOT / "scripts" / "046_add_admin_staff_roles_to_thinkigen_documents.js"
 
 
 def _read(path: Path) -> str:
@@ -25,6 +27,13 @@ def test_thinkigen_documents_contract() -> None:
     required_entity_types = [
         '"STUDENT"',
         '"TEACHER"',
+        '"ADMIN"',
+        '"MANAGEMENT"',
+        '"FINANCE"',
+        '"TRANSPORT"',
+        '"PRINCIPAL"',
+        '"VICE_PRINCIPAL"',
+        '"LIBRARY"',
         '"ANNOUNCEMENT"',
         '"ASSIGNMENT"',
         '"HOMEWORK"',
@@ -43,6 +52,13 @@ def test_thinkigen_documents_contract() -> None:
     required_categories = [
         '"STUDENT_DOCUMENT"',
         '"TEACHER_DOCUMENT"',
+        '"ADMIN_DOCUMENT"',
+        '"MANAGEMENT_DOCUMENT"',
+        '"FINANCE_DOCUMENT"',
+        '"TRANSPORT_DOCUMENT"',
+        '"PRINCIPAL_DOCUMENT"',
+        '"VICE_PRINCIPAL_DOCUMENT"',
+        '"LIBRARY_DOCUMENT"',
         '"ANNOUNCEMENT"',
         '"ASSIGNMENT"',
         '"HOMEWORK"',
@@ -65,6 +81,13 @@ def test_thinkigen_documents_contract() -> None:
         '"owner.entity_type": "TEACHER_GRIEVANCE"',
         '"classification.category": "TEACHER_GRIEVANCE"',
         '"classification.attachment_type": "EVIDENCE"',
+        '{ "owner.entity_type": "ADMIN", "classification.category": "ADMIN_DOCUMENT" }',
+        '{ "owner.entity_type": "MANAGEMENT", "classification.category": "MANAGEMENT_DOCUMENT" }',
+        '{ "owner.entity_type": "FINANCE", "classification.category": "FINANCE_DOCUMENT" }',
+        '{ "owner.entity_type": "TRANSPORT", "classification.category": "TRANSPORT_DOCUMENT" }',
+        '{ "owner.entity_type": "PRINCIPAL", "classification.category": "PRINCIPAL_DOCUMENT" }',
+        '{ "owner.entity_type": "VICE_PRINCIPAL", "classification.category": "VICE_PRINCIPAL_DOCUMENT" }',
+        '{ "owner.entity_type": "LIBRARY", "classification.category": "LIBRARY_DOCUMENT" }',
     ]
     for cond in required_conditionals:
         if cond not in src:
@@ -106,10 +129,21 @@ def test_thinkigen_documents_contract() -> None:
         '"copies.softcopy.storage.object_key": { $type: "string" }',
         'required: ["provider", "bucket", "object_key"]',
         'version_id: {\n                                bsonType: ["string", "null"]',
+        '"lifecycle.status": "UPLOADING"',
+        '"copies.softcopy.status": "PROCESSING"',
+        '"copies.hardcopy.status": "NOT_SUBMITTED"',
+        '"lifecycle.status": "ACTIVE"',
+        'pattern: "^[a-fA-F0-9]{64}$"',
     ]
     for token in required_admin_tokens:
         if token not in src:
             raise SystemExit(f"thinkigen_documents missing required Admin/Student contract token: {token}")
+
+    # 7. checksum_sha256 must NOT appear inside any file.required array and must allow null or SHA-256 hex
+    if '"size_bytes",\n                            "checksum_sha256"' in src or '"size_bytes",\n                                                    "checksum_sha256"' in src:
+        raise SystemExit("thinkigen_documents must NOT require checksum_sha256 in root or nested file schemas")
+    if src.count('pattern: "^[a-fA-F0-9]{64}$"') != 2:
+        raise SystemExit("thinkigen_documents must validate checksum_sha256 format in both root file and nested softcopy.file")
 
 
 def test_migration_and_rollback_scripts() -> None:
@@ -143,6 +177,38 @@ def test_migration_and_rollback_scripts() -> None:
 
     if "uq_thinkigen_documents_student_softcopy_s3_object" not in copies_rol_src:
         raise SystemExit("Student copies rollback script missing softcopy index cleanup")
+
+    fix_045_src = _read(FIX_045_MIG)
+    for token in (
+        'collMod: COLLECTION_NAME',
+        '"lifecycle.status": "UPLOADING"',
+        '"copies.softcopy.status": "PROCESSING"',
+        '"copies.hardcopy.status": "NOT_SUBMITTED"',
+        'pattern: "^[a-fA-F0-9]{64}$"',
+    ):
+        if token not in fix_045_src:
+            raise SystemExit(f"045 fix script missing token: {token}")
+
+    fix_046_src = _read(FIX_046_MIG)
+    for token in (
+        'collMod: COLLECTION_NAME',
+        '"ADMIN"',
+        '"ADMIN_DOCUMENT"',
+        '"MANAGEMENT"',
+        '"MANAGEMENT_DOCUMENT"',
+        '"FINANCE"',
+        '"FINANCE_DOCUMENT"',
+        '"TRANSPORT"',
+        '"TRANSPORT_DOCUMENT"',
+        '"PRINCIPAL"',
+        '"PRINCIPAL_DOCUMENT"',
+        '"VICE_PRINCIPAL"',
+        '"VICE_PRINCIPAL_DOCUMENT"',
+        '"LIBRARY"',
+        '"LIBRARY_DOCUMENT"',
+    ):
+        if token not in fix_046_src:
+            raise SystemExit(f"046 migration script missing token: {token}")
 
 
 if __name__ == "__main__":

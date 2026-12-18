@@ -9,15 +9,22 @@ Tests cover validation for:
 """
 
 import pytest
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from pydantic import ValidationError
 
 from app.schemas.library import (
+    BorrowStatusEnum,
+    FinePaymentMethodEnum,
+    FineStatusEnum,
     LibraryBookBase,
     LibraryBookCreate,
     LibraryBookUpdate,
     LibraryBookResponse,
+    LibraryBorrowAssessFineRequest,
+    LibraryBorrowFineResponse,
     LibraryCatalogSearchItem,
+    LibraryFinePaymentRequest,
 )
 
 
@@ -170,3 +177,99 @@ def test_library_catalog_search_item():
     )
     assert item.is_in_stock is True
     assert item.available_copies == 2
+
+
+def test_library_borrow_assess_fine_valid():
+    req = LibraryBorrowAssessFineRequest(
+        borrow_status="LOST",
+        fine_amount=Decimal("450.00"),
+        remarks="  Textbook lost during transit  ",
+        updated_by=18,
+    )
+    assert req.borrow_status == "LOST"
+    assert req.fine_amount == Decimal("450.00")
+    assert req.remarks == "Textbook lost during transit"
+
+
+def test_library_borrow_assess_fine_rejects_active_status_and_negative_amount():
+    with pytest.raises(ValidationError):
+        LibraryBorrowAssessFineRequest(
+            borrow_status="ACTIVE",
+            fine_amount=Decimal("50.00"),
+            updated_by=18,
+        )
+
+    with pytest.raises(ValidationError):
+        LibraryBorrowAssessFineRequest(
+            borrow_status="OVERDUE",
+            fine_amount=Decimal("-10.00"),
+            updated_by=18,
+        )
+
+    with pytest.raises(ValidationError):
+        LibraryBorrowAssessFineRequest(
+            borrow_status="OVERDUE",
+            fine_amount=Decimal("0.00"),
+            updated_by=18,
+            waive_fine=True,
+        )
+
+
+def test_library_fine_payment_request_receipt_and_method():
+    pay = LibraryFinePaymentRequest(
+        payment_method=FinePaymentMethodEnum.UPI,
+        collected_by=15,
+        amount=Decimal("150.00"),
+        receipt_number="FEE-2026-000123",
+        remarks="  Settled via UPI at desk  ",
+    )
+    assert pay.payment_method == FinePaymentMethodEnum.UPI
+    assert pay.remarks == "Settled via UPI at desk"
+
+    with pytest.raises(ValidationError):
+        LibraryFinePaymentRequest(
+            payment_method=FinePaymentMethodEnum.CASH,
+            collected_by=15,
+            receipt_number="INVALID-123",
+        )
+
+
+def test_library_borrow_fine_response_consistency():
+    row = LibraryBorrowFineResponse(
+        borrow_id=2,
+        school_id=1,
+        branch_id=1,
+        academic_year_id=1,
+        student_id=2,
+        class_id=1,
+        section_id=2,
+        book_id=2,
+        book_copy_id=5,
+        borrow_status=BorrowStatusEnum.OVERDUE,
+        borrowed_at=datetime(2026, 8, 20, 10, 0, 0),
+        due_date=date(2026, 9, 3),
+        remarks="Overdue fine paid at finance desk",
+        fine_amount=Decimal("150.00"),
+        fine_status=FineStatusEnum.PAID,
+        updated_at=datetime(2026, 8, 30, 10, 0, 0),
+        updated_by=18,
+    )
+    assert row.fine_status == FineStatusEnum.PAID
+
+    with pytest.raises(ValidationError):
+        LibraryBorrowFineResponse(
+            borrow_id=3,
+            school_id=1,
+            branch_id=1,
+            academic_year_id=1,
+            student_id=3,
+            class_id=1,
+            section_id=2,
+            book_id=3,
+            book_copy_id=9,
+            borrow_status=BorrowStatusEnum.ACTIVE,
+            borrowed_at=datetime(2026, 8, 20, 10, 0, 0),
+            due_date=date(2026, 9, 3),
+            fine_amount=Decimal("50.00"),
+            fine_status=FineStatusEnum.PENDING,
+        )

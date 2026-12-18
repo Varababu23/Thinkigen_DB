@@ -277,6 +277,16 @@ BEGIN
         ALTER TABLE management_schema.school_class
             ADD CONSTRAINT UQ_school_class_branch_name UNIQUE NONCLUSTERED (school_id, branch_id, class_name);
     END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.indexes
+        WHERE name = N'UQ_school_class_branch_scope'
+          AND object_id = OBJECT_ID(N'management_schema.school_class')
+    )
+    BEGIN
+        CREATE UNIQUE NONCLUSTERED INDEX UQ_school_class_branch_scope
+            ON management_schema.school_class (school_id, branch_id, class_id);
+    END;
 END;
 GO
 
@@ -285,6 +295,8 @@ BEGIN
     CREATE TABLE management_schema.section
     (
         section_id         BIGINT          NOT NULL IDENTITY(1, 1),
+        school_id          BIGINT          NOT NULL,
+        branch_id          BIGINT          NOT NULL,
         class_id           BIGINT          NOT NULL,
         section_name       NVARCHAR(50)    NOT NULL,
         room_number        NVARCHAR(50)    NULL,
@@ -297,96 +309,37 @@ BEGIN
         row_version        ROWVERSION      NOT NULL,
         CONSTRAINT PK_section PRIMARY KEY CLUSTERED (section_id),
         CONSTRAINT UQ_section_class_name UNIQUE NONCLUSTERED (class_id, section_name),
+        CONSTRAINT UQ_section_branch_class_name UNIQUE NONCLUSTERED (school_id, branch_id, class_id, section_name),
         CONSTRAINT CK_section_capacity CHECK (capacity > 0 AND capacity <= 150),
+        CONSTRAINT FK_section_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
+        CONSTRAINT FK_section_branch FOREIGN KEY (branch_id) REFERENCES management_schema.branch (branch_id),
+        CONSTRAINT FK_section_branch_scope FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id),
         CONSTRAINT FK_section_class FOREIGN KEY (class_id) REFERENCES management_schema.school_class (class_id),
+        CONSTRAINT FK_section_class_branch_scope FOREIGN KEY (school_id, branch_id, class_id) REFERENCES management_schema.school_class (school_id, branch_id, class_id),
         CONSTRAINT FK_section_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id),
         CONSTRAINT FK_section_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)
     );
 END;
 GO
 
-IF OBJECT_ID(N'management_schema.section', N'U') IS NOT NULL
-BEGIN
-    SET XACT_ABORT ON;
-
-    IF COL_LENGTH(N'management_schema.section', N'room_number') IS NULL
-    BEGIN
-        ALTER TABLE management_schema.section
-            ADD room_number NVARCHAR(50) NULL;
-    END;
-
-    IF COL_LENGTH(N'management_schema.section', N'capacity') IS NULL
-    BEGIN
-        ALTER TABLE management_schema.section
-            ADD capacity INT NULL;
-    END;
-END;
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_section_room_number'
+      AND object_id = OBJECT_ID(N'management_schema.section')
+)
+    CREATE NONCLUSTERED INDEX IX_section_room_number
+        ON management_schema.section (room_number)
+        WHERE room_number IS NOT NULL;
 GO
 
-IF OBJECT_ID(N'management_schema.section', N'U') IS NOT NULL
-   AND EXISTS (SELECT 1 FROM management_schema.section WHERE capacity IS NULL OR room_number IS NULL)
-BEGIN
-    UPDATE management_schema.section
-    SET capacity = 40
-    WHERE capacity IS NULL;
-
-    UPDATE management_schema.section
-    SET room_number = CASE
-        WHEN section_id BETWEEN 1 AND 10  THEN CAST(100 + section_id AS NVARCHAR(50))
-        WHEN section_id BETWEEN 11 AND 20 THEN CAST(200 + (section_id - 10) AS NVARCHAR(50))
-        WHEN section_id BETWEEN 21 AND 30 THEN CAST(300 + (section_id - 20) AS NVARCHAR(50))
-        WHEN section_id BETWEEN 31 AND 40 THEN CAST(400 + (section_id - 30) AS NVARCHAR(50))
-        ELSE CAST(100 + section_id AS NVARCHAR(50))
-    END
-    WHERE room_number IS NULL;
-END;
-GO
-
-IF OBJECT_ID(N'management_schema.section', N'U') IS NOT NULL
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM sys.default_constraints
-        WHERE name = N'DF_section_capacity'
-          AND parent_object_id = OBJECT_ID(N'management_schema.section')
-    )
-    BEGIN
-        ALTER TABLE management_schema.section
-            ADD CONSTRAINT DF_section_capacity DEFAULT (40) FOR capacity;
-    END;
-
-    IF EXISTS (
-        SELECT 1 FROM sys.columns
-        WHERE object_id = OBJECT_ID(N'management_schema.section')
-          AND name = N'capacity'
-          AND is_nullable = 1
-    )
-    BEGIN
-        ALTER TABLE management_schema.section
-            ALTER COLUMN capacity INT NOT NULL;
-    END;
-
-    IF NOT EXISTS (
-        SELECT 1 FROM sys.check_constraints
-        WHERE name = N'CK_section_capacity'
-          AND parent_object_id = OBJECT_ID(N'management_schema.section')
-    )
-    BEGIN
-        ALTER TABLE management_schema.section
-            WITH CHECK ADD CONSTRAINT CK_section_capacity
-            CHECK (capacity > 0 AND capacity <= 150);
-    END;
-
-    IF NOT EXISTS (
-        SELECT 1 FROM sys.indexes
-        WHERE name = N'IX_section_room_number'
-          AND object_id = OBJECT_ID(N'management_schema.section')
-    )
-    BEGIN
-        CREATE NONCLUSTERED INDEX IX_section_room_number
-            ON management_schema.section (room_number)
-            WHERE room_number IS NOT NULL;
-    END;
-END;
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_section_branch_active'
+      AND object_id = OBJECT_ID(N'management_schema.section')
+)
+    CREATE NONCLUSTERED INDEX IX_section_branch_active
+        ON management_schema.section (school_id, branch_id, is_active)
+        INCLUDE (section_id, class_id, section_name, room_number, capacity);
 GO
 
 IF OBJECT_ID(N'management_schema.subject', N'U') IS NULL
@@ -507,6 +460,9 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_school_class_branch_a
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UQ_section_class_scope' AND object_id = OBJECT_ID(N'management_schema.section'))
     CREATE UNIQUE NONCLUSTERED INDEX UQ_section_class_scope ON management_schema.section (class_id, section_id);
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UQ_section_branch_scope' AND object_id = OBJECT_ID(N'management_schema.section'))
+    CREATE UNIQUE NONCLUSTERED INDEX UQ_section_branch_scope ON management_schema.section (school_id, branch_id, class_id, section_id);
 GO
 
 /* -------------------------------------------------------------------------- */
@@ -769,6 +725,7 @@ BEGIN
                 N'HR_ADMIN',
                 N'LIBRARIAN',
                 N'TRANSPORT_MANAGER',
+                N'TRANSPORT_STAFF',
                 N'SPORTS_OFFICER',
                 N'FACILITIES_MANAGER',
                 N'IT_ADMIN'
@@ -843,7 +800,7 @@ BEGIN
            WHEN ms.branch_id IS NULL AND ms.role_name = N'SUPER_ADMIN' THEN N'Information Technology'
            WHEN ms.role_name IN (N'SUPER_ADMIN', N'IT_ADMIN') THEN N'Information Technology'
            WHEN ms.role_name IN (N'PRINCIPAL', N'VICE_PRINCIPAL', N'BRANCH_HEAD', N'ACADEMIC_COORDINATOR', N'EXAM_CONTROLLER', N'CHAIRMAN', N'DIRECTOR', N'TRUSTEE', N'SPORTS_OFFICER') THEN N'Academic Administration'
-           WHEN ms.role_name = N'TRANSPORT_MANAGER' THEN N'Transportation'
+           WHEN ms.role_name IN (N'TRANSPORT_MANAGER', N'TRANSPORT_STAFF') THEN N'Transportation'
            WHEN ms.role_name = N'FINANCE_OFFICER' THEN N'Finance & Accounts'
            WHEN ms.role_name = N'LIBRARIAN' THEN N'Library Services'
            ELSE N'General Administration'

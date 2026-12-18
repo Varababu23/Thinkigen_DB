@@ -223,6 +223,7 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 | `gateway_transaction_id` | `NVARCHAR(100)` | NULL |  |
 | `transaction_reference` | `NVARCHAR(100)` | NULL |  |
 | `parent_transaction_id` | `BIGINT` | NULL |  |
+| `borrow_id` | `BIGINT` | NULL |  |
 | `remarks` | `NVARCHAR(500)` | NULL |  |
 | `paid_at` | `DATETIME2(0)` | NOT NULL |  |
 | `created_at` | `DATETIME2(0)` | NOT NULL | Record created (UTC) |
@@ -242,6 +243,7 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 - `CONSTRAINT CK_fee_payment_transaction_method CHECK (payment_method IN (N'CASH', N'CARD', N'UPI', N'BANK_TRANSFER', N'CHEQUE', N'ONLINE'))`
 - `CONSTRAINT CK_fee_payment_transaction_receipt CHECK (`
 - `CONSTRAINT CK_fee_payment_transaction_refund_parent CHECK (`
+- `CONSTRAINT CK_fee_payment_transaction_library_borrow CHECK (`
 - `CONSTRAINT FK_fee_payment_transaction_parent FOREIGN KEY (parent_transaction_id)`
 - `CONSTRAINT FK_fee_payment_transaction_record FOREIGN KEY (`
 - `CONSTRAINT FK_fee_payment_transaction_school FOREIGN KEY (school_id)`
@@ -261,6 +263,7 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 - `IX_fee_payment_transaction_type`
 - `IX_fee_payment_transaction_gateway`
 - `IX_fee_payment_transaction_parent`
+- `IX_fee_payment_transaction_borrow_id`
 
 ### `finance_schema.fee_structure_term`
 
@@ -483,6 +486,8 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 | `returned_to` | `BIGINT` | NULL |  |
 | `issued_by` | `BIGINT` | NOT NULL |  |
 | `remarks` | `NVARCHAR(500)` | NULL |  |
+| `fine_amount` | `DECIMAL(12,2)` | NOT NULL |  |
+| `fine_status` | `NVARCHAR(20)` | NOT NULL |  |
 | `is_active` | `BIT` | NOT NULL | Soft active flag |
 | `updated_at` | `DATETIME2(0)` | NOT NULL | Record last updated (UTC) |
 | `updated_by` | `BIGINT` | NULL | User who last updated |
@@ -494,6 +499,9 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 - `CONSTRAINT CK_library_book_borrow_status CHECK`
 - `CONSTRAINT CK_library_book_borrow_due_date CHECK`
 - `CONSTRAINT CK_library_book_borrow_returned_status CHECK`
+- `CONSTRAINT CK_library_book_borrow_fine_amount CHECK`
+- `CONSTRAINT CK_library_book_borrow_fine_status CHECK`
+- `CONSTRAINT CK_library_book_borrow_fine_consistency CHECK`
 - `CONSTRAINT FK_library_book_borrow_school FOREIGN KEY (school_id)`
 - `CONSTRAINT FK_library_book_borrow_branch FOREIGN KEY (school_id, branch_id)`
 - `CONSTRAINT FK_library_book_borrow_academic_year FOREIGN KEY (school_id, academic_year_id)`
@@ -516,6 +524,7 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 - `IX_library_book_borrow_copy_history`
 - `IX_library_book_borrow_issued_by`
 - `IX_library_book_borrow_lost`
+- `IX_library_book_borrow_fine_status`
 
 ### `library_schema.library_book_copy`
 
@@ -1050,6 +1059,7 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 
 **Indexes**
 
+- `UQ_school_class_branch_scope`
 - `UQ_school_class_school_scope`
 - `UQ_school_class_branch_scope`
 - `IX_school_class_branch_active`
@@ -1062,6 +1072,8 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 | Column | Type | Null | Notes |
 |--------|------|------|-------|
 | `section_id` | `BIGINT` | NOT NULL | Section FK |
+| `school_id` | `BIGINT` | NOT NULL | School scope FK |
+| `branch_id` | `BIGINT` | NOT NULL | Branch scope FK |
 | `class_id` | `BIGINT` | NOT NULL | Class FK |
 | `section_name` | `NVARCHAR(50)` | NOT NULL |  |
 | `room_number` | `NVARCHAR(50)` | NULL |  |
@@ -1077,15 +1089,22 @@ Related: [mongodb-collections-reference.md](./mongodb-collections-reference.md) 
 
 - `CONSTRAINT PK_section PRIMARY KEY CLUSTERED (section_id)`
 - `CONSTRAINT UQ_section_class_name UNIQUE NONCLUSTERED (class_id, section_name)`
+- `CONSTRAINT UQ_section_branch_class_name UNIQUE NONCLUSTERED (school_id, branch_id, class_id, section_name)`
 - `CONSTRAINT CK_section_capacity CHECK (capacity > 0 AND capacity <= 150)`
+- `CONSTRAINT FK_section_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id)`
+- `CONSTRAINT FK_section_branch FOREIGN KEY (branch_id) REFERENCES management_schema.branch (branch_id)`
+- `CONSTRAINT FK_section_branch_scope FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id)`
 - `CONSTRAINT FK_section_class FOREIGN KEY (class_id) REFERENCES management_schema.school_class (class_id)`
+- `CONSTRAINT FK_section_class_branch_scope FOREIGN KEY (school_id, branch_id, class_id) REFERENCES management_schema.school_class (school_id, branch_id, class_id)`
 - `CONSTRAINT FK_section_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id)`
 - `CONSTRAINT FK_section_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)`
 
 **Indexes**
 
 - `IX_section_room_number`
+- `IX_section_branch_active`
 - `UQ_section_class_scope`
+- `UQ_section_branch_scope`
 
 ### `management_schema.subject`
 

@@ -27,6 +27,11 @@ GO
 /* 0. CLEANUP: DROP EXISTING TABLES IN REVERSE DEPENDENCY ORDER               */
 /* -------------------------------------------------------------------------- */
 
+IF OBJECT_ID(N'finance_schema.FK_fee_payment_transaction_library_borrow', N'F') IS NOT NULL
+    ALTER TABLE finance_schema.fee_payment_transaction
+        DROP CONSTRAINT FK_fee_payment_transaction_library_borrow;
+GO
+
 IF OBJECT_ID(N'library_schema.library_book_borrow', N'U') IS NOT NULL
     DROP TABLE library_schema.library_book_borrow;
 GO
@@ -315,6 +320,8 @@ CREATE TABLE library_schema.library_book_borrow
     returned_to            BIGINT          NULL,
     issued_by              BIGINT          NOT NULL,
     remarks                NVARCHAR(500)   NULL,
+    fine_amount            DECIMAL(12,2)   NOT NULL CONSTRAINT DF_library_book_borrow_fine_amount DEFAULT (0.00),
+    fine_status            NVARCHAR(20)    NOT NULL CONSTRAINT DF_library_book_borrow_fine_status DEFAULT (N'NONE'),
     is_active              BIT             NOT NULL CONSTRAINT DF_library_book_borrow_is_active DEFAULT (1),
     updated_at             DATETIME2(0)    NOT NULL CONSTRAINT DF_library_book_borrow_updated_at DEFAULT (SYSUTCDATETIME()),
     updated_by             BIGINT          NULL,
@@ -333,6 +340,20 @@ CREATE TABLE library_schema.library_book_borrow
         (borrow_status = N'RETURNED' AND returned_at IS NOT NULL AND returned_to IS NOT NULL)
         OR
         (borrow_status IN (N'ACTIVE', N'OVERDUE', N'LOST') AND returned_at IS NULL AND returned_to IS NULL)
+    ),
+    CONSTRAINT CK_library_book_borrow_fine_amount CHECK
+        (fine_amount >= 0.00),
+    CONSTRAINT CK_library_book_borrow_fine_status CHECK
+        (fine_status IN (N'NONE', N'PENDING', N'PAID', N'WAIVED')),
+    CONSTRAINT CK_library_book_borrow_fine_consistency CHECK
+    (
+        (fine_amount = 0.00 AND fine_status = N'NONE')
+        OR
+        (
+            fine_amount > 0.00
+            AND fine_status IN (N'PENDING', N'PAID', N'WAIVED')
+            AND borrow_status IN (N'OVERDUE', N'LOST', N'RETURNED')
+        )
     ),
 
     -- Composite & Referential Foreign Keys
@@ -412,6 +433,13 @@ CREATE NONCLUSTERED INDEX IX_library_book_borrow_lost
     ON library_schema.library_book_borrow (school_id, branch_id, updated_at)
     INCLUDE (student_id, book_id, book_copy_id)
     WHERE borrow_status = N'LOST';
+GO
+
+-- Assessed fines index (for PENDING / PAID / WAIVED library fines)
+CREATE NONCLUSTERED INDEX IX_library_book_borrow_fine_status
+    ON library_schema.library_book_borrow (school_id, branch_id, academic_year_id, student_id, fine_status)
+    INCLUDE (borrow_status, fine_amount, book_id, book_copy_id, updated_at)
+    WHERE fine_amount > 0.00;
 GO
 
 /* -------------------------------------------------------------------------- */

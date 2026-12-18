@@ -92,12 +92,13 @@ def test_all_19_management_roles_accepted():
         "HR_ADMIN",
         "LIBRARIAN",
         "TRANSPORT_MANAGER",
+        "TRANSPORT_STAFF",
         "SPORTS_OFFICER",
         "FACILITIES_MANAGER",
         "IT_ADMIN",
     ]
-    assert len(expected_roles) == 19
-    assert len(ManagementRole) == 19
+    assert len(expected_roles) == 20
+    assert len(ManagementRole) == 20
 
     for role_code in expected_roles:
         payload = {

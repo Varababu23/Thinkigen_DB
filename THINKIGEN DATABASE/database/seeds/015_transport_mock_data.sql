@@ -8,7 +8,7 @@
     Purpose       :
       Populates 100% relationally accurate mock data across all 12 transport entities:
         1. transport_schema.vehicle (4 Buses, 2 per Branch under School 1)
-        2. transport_schema.staff (8 Staff: 4 Drivers, 4 Attendants mapped to Users 7..14)
+        2. transport_schema.staff (8 Staff: 4 Drivers, 4 Attendants mapped to Users 7..14 & management_staff_id)
         3. transport_schema.vehicle_route (8 Master Routes: 4 Pickup, 4 Drop)
         4. transport_schema.vehicle_route_stop (24 Route Stops: 3 stops per route)
         5. transport_schema.trip (8 Trips adhering to driver, vehicle & branch composite FKs)
@@ -119,22 +119,52 @@ BEGIN TRY
     DECLARE @TrnDeptB1 BIGINT = (SELECT TOP 1 role_department_id FROM management_schema.department WHERE school_id = 1 AND branch_id = 1 AND role_department_name = N'Transportation');
     DECLARE @TrnDeptB2 BIGINT = (SELECT TOP 1 role_department_id FROM management_schema.department WHERE school_id = 1 AND branch_id = 2 AND role_department_name = N'Transportation');
 
-    SET IDENTITY_INSERT transport_schema.staff ON;
+    -- Ensure management_schema.management_staff master rows exist for Transport Users 7..14
+    INSERT INTO management_schema.management_staff
+      (user_id, school_id, branch_id, role_department_id, role_name, employee_code, first_name, middle_name, last_name,
+       designation, department, email_address, mobile_number, emergency_contact, gender, date_of_joining, qualification,
+       office_room_number, status, is_active, created_by)
+    SELECT v.user_id, v.school_id, v.branch_id, v.role_department_id, N'TRANSPORT_STAFF', v.employee_code,
+           v.first_name, NULL, v.last_name, v.designation, N'Transportation', u.email_address, v.mobile_number,
+           v.emergency_contact, N'MALE', v.doj, v.qualification, v.room_no, N'ACTIVE', 1, 1
+    FROM (VALUES
+      (7,  1, 1, @TrnDeptB1, N'TRN-0002', N'Ravi',    N'Kumar', N'School Bus Driver', N'919800000001', N'+91 98450 11907', '2019-06-01', N'Heavy Motor Vehicle (HMV) License', N'Fleet Bay B1-01'),
+      (8,  1, 1, @TrnDeptB1, N'TRN-0003', N'Suresh',  N'Naidu', N'School Bus Driver', N'919800000002', N'+91 98450 11908', '2020-03-15', N'Heavy Motor Vehicle (HMV) License', N'Fleet Bay B1-02'),
+      (9,  1, 2, @TrnDeptB2, N'TRN-0004', N'Vijay',   N'Reddy', N'School Bus Driver', N'919800000003', N'+91 98450 11909', '2018-08-01', N'Heavy Motor Vehicle (HMV) License', N'Fleet Bay B2-01'),
+      (10, 1, 2, @TrnDeptB2, N'TRN-0005', N'Prakash', N'Rao',   N'School Bus Driver', N'919800000004', N'+91 98450 11910', '2021-01-10', N'Heavy Motor Vehicle (HMV) License', N'Fleet Bay B2-02'),
+      (11, 1, 1, @TrnDeptB1, N'TRN-0006', N'Mohan',   N'Rao',   N'Bus Attendant',     N'919800000005', N'+91 98450 11911', '2021-06-01', N'First Aid & Student Safety Certified', N'Fleet Bay B1-03'),
+      (12, 1, 1, @TrnDeptB1, N'TRN-0007', N'Karthik', N'Rao',   N'Bus Attendant',     N'919800000006', N'+91 98450 11912', '2022-04-01', N'First Aid & Student Safety Certified', N'Fleet Bay B1-04'),
+      (13, 1, 2, @TrnDeptB2, N'TRN-0008', N'Imran',   N'Ali',   N'Bus Attendant',     N'919800000007', N'+91 98450 11913', '2020-11-01', N'First Aid & Student Safety Certified', N'Fleet Bay B2-03'),
+      (14, 1, 2, @TrnDeptB2, N'TRN-0009', N'Anil',    N'Kumar', N'Bus Attendant',     N'919800000008', N'+91 98450 11914', '2023-02-01', N'First Aid & Student Safety Certified', N'Fleet Bay B2-04')
+    ) AS v(user_id, school_id, branch_id, role_department_id, employee_code, first_name, last_name, designation, mobile_number, emergency_contact, doj, qualification, room_no)
+    INNER JOIN security_schema.users u ON u.user_id = v.user_id
+    WHERE NOT EXISTS (
+        SELECT 1 FROM management_schema.management_staff ms WHERE ms.user_id = v.user_id
+    );
+
+    DECLARE @MgtTrn7  BIGINT = (SELECT management_staff_id FROM management_schema.management_staff WHERE user_id = 7);
+    DECLARE @MgtTrn8  BIGINT = (SELECT management_staff_id FROM management_schema.management_staff WHERE user_id = 8);
+    DECLARE @MgtTrn9  BIGINT = (SELECT management_staff_id FROM management_schema.management_staff WHERE user_id = 9);
+    DECLARE @MgtTrn10 BIGINT = (SELECT management_staff_id FROM management_schema.management_staff WHERE user_id = 10);
+    DECLARE @MgtTrn11 BIGINT = (SELECT management_staff_id FROM management_schema.management_staff WHERE user_id = 11);
+    DECLARE @MgtTrn12 BIGINT = (SELECT management_staff_id FROM management_schema.management_staff WHERE user_id = 12);
+    DECLARE @MgtTrn13 BIGINT = (SELECT management_staff_id FROM management_schema.management_staff WHERE user_id = 13);
+    DECLARE @MgtTrn14 BIGINT = (SELECT management_staff_id FROM management_schema.management_staff WHERE user_id = 14);
+
     INSERT INTO transport_schema.staff
-      (staff_id, school_id, branch_id, role_department_id, user_id, staff_name, staff_type, experience, mobile_number, license_number,
+      (management_staff_id, school_id, branch_id, role_department_id, user_id, staff_name, staff_type, experience, mobile_number, license_number,
        license_expiry_date, status, is_active, created_by)
     VALUES
       -- Drivers (Users 7..10)
-      (1, 1, 1, @TrnDeptB1, 7,  N'Ravi Kumar',   N'DRIVER',    12, N'919800000001', N'TS-DRV-1001', '2028-12-31', N'ACTIVE', 1, 1),
-      (2, 1, 1, @TrnDeptB1, 8,  N'Suresh Naidu', N'DRIVER',     9, N'919800000002', N'TS-DRV-1002', '2028-12-31', N'ACTIVE', 1, 1),
-      (3, 1, 2, @TrnDeptB2, 9,  N'Vijay Reddy',  N'DRIVER',    14, N'919800000003', N'TS-DRV-2001', '2028-12-31', N'ACTIVE', 1, 1),
-      (4, 1, 2, @TrnDeptB2, 10, N'Prakash Rao',  N'DRIVER',     8, N'919800000004', N'TS-DRV-2002', '2028-12-31', N'ACTIVE', 1, 1),
+      (@MgtTrn7,  1, 1, @TrnDeptB1, 7,  N'Ravi Kumar',   N'DRIVER',    12, N'919800000001', N'TS-DRV-1001', '2028-12-31', N'ACTIVE', 1, 1),
+      (@MgtTrn8,  1, 1, @TrnDeptB1, 8,  N'Suresh Naidu', N'DRIVER',     9, N'919800000002', N'TS-DRV-1002', '2028-12-31', N'ACTIVE', 1, 1),
+      (@MgtTrn9,  1, 2, @TrnDeptB2, 9,  N'Vijay Reddy',  N'DRIVER',    14, N'919800000003', N'TS-DRV-2001', '2028-12-31', N'ACTIVE', 1, 1),
+      (@MgtTrn10, 1, 2, @TrnDeptB2, 10, N'Prakash Rao',  N'DRIVER',     8, N'919800000004', N'TS-DRV-2002', '2028-12-31', N'ACTIVE', 1, 1),
       -- Attendants (Users 11..14)
-      (5, 1, 1, @TrnDeptB1, 11, N'Mohan Rao',    N'ATTENDANT',  5, N'919800000005', NULL,            NULL,         N'ACTIVE', 1, 1),
-      (6, 1, 1, @TrnDeptB1, 12, N'Karthik Rao',  N'ATTENDANT',  4, N'919800000006', NULL,            NULL,         N'ACTIVE', 1, 1),
-      (7, 1, 2, @TrnDeptB2, 13, N'Imran Ali',    N'ATTENDANT',  6, N'919800000007', NULL,            NULL,         N'ACTIVE', 1, 1),
-      (8, 1, 2, @TrnDeptB2, 14, N'Anil Kumar',   N'ATTENDANT',  3, N'919800000008', NULL,            NULL,         N'ACTIVE', 1, 1);
-    SET IDENTITY_INSERT transport_schema.staff OFF;
+      (@MgtTrn11, 1, 1, @TrnDeptB1, 11, N'Mohan Rao',    N'ATTENDANT',  5, N'919800000005', NULL,            NULL,         N'ACTIVE', 1, 1),
+      (@MgtTrn12, 1, 1, @TrnDeptB1, 12, N'Karthik Rao',  N'ATTENDANT',  4, N'919800000006', NULL,            NULL,         N'ACTIVE', 1, 1),
+      (@MgtTrn13, 1, 2, @TrnDeptB2, 13, N'Imran Ali',    N'ATTENDANT',  6, N'919800000007', NULL,            NULL,         N'ACTIVE', 1, 1),
+      (@MgtTrn14, 1, 2, @TrnDeptB2, 14, N'Anil Kumar',   N'ATTENDANT',  3, N'919800000008', NULL,            NULL,         N'ACTIVE', 1, 1);
     PRINT N'✔ Seeded transport_schema.staff (8 rows: 4 Drivers + 4 Attendants)';
 
     /* -------------------------------------------------------------------------- */
@@ -212,18 +242,18 @@ BEGIN TRY
        trip_date, trip_type, planned_start_time, planned_destination_time, actual_start_at,
        actual_destination_at, delay_minutes, status, is_active, created_by)
     VALUES
-      -- Branch 1: Bus 1 (Driver 1: Ravi Kumar)
-      (1, 1, 1, 1, 1, 1, N'DRIVER', @SeedTripDate, N'PICKUP', '07:00', '08:10', '2026-09-01 07:03:00', '2026-09-01 08:13:00', 3, N'COMPLETED', 1, 1),
-      (2, 1, 1, 1, 2, 1, N'DRIVER', @SeedTripDate, N'DROP',   '15:00', '15:55', '2026-09-01 15:02:00', '2026-09-01 15:58:00', 3, N'COMPLETED', 1, 1),
-      -- Branch 1: Bus 2 (Driver 2: Suresh Naidu)
-      (3, 1, 1, 2, 3, 2, N'DRIVER', @SeedTripDate, N'PICKUP', '07:00', '08:10', '2026-09-01 07:01:00', '2026-09-01 08:12:00', 2, N'COMPLETED', 1, 1),
-      (4, 1, 1, 2, 4, 2, N'DRIVER', @SeedTripDate, N'DROP',   '15:00', '15:55', '2026-09-01 15:04:00', '2026-09-01 15:59:00', 4, N'COMPLETED', 1, 1),
-      -- Branch 2: Bus 3 (Driver 3: Vijay Reddy)
-      (5, 1, 2, 3, 5, 3, N'DRIVER', @SeedTripDate, N'PICKUP', '07:00', '08:10', '2026-09-01 07:02:00', '2026-09-01 08:11:00', 1, N'COMPLETED', 1, 1),
-      (6, 1, 2, 3, 6, 3, N'DRIVER', @SeedTripDate, N'DROP',   '15:00', '15:55', '2026-09-01 15:01:00', '2026-09-01 15:56:00', 1, N'COMPLETED', 1, 1),
-      -- Branch 2: Bus 4 (Driver 4: Prakash Rao)
-      (7, 1, 2, 4, 7, 4, N'DRIVER', @SeedTripDate, N'PICKUP', '07:00', '08:10', '2026-09-01 07:05:00', '2026-09-01 08:14:00', 4, N'COMPLETED', 1, 1),
-      (8, 1, 2, 4, 8, 4, N'DRIVER', @SeedTripDate, N'DROP',   '15:00', '15:55', '2026-09-01 15:03:00', '2026-09-01 15:57:00', 2, N'COMPLETED', 1, 1);
+      -- Branch 1: Bus 1 (Driver: Ravi Kumar -> @MgtTrn7)
+      (1, 1, 1, 1, 1, @MgtTrn7,  N'DRIVER', @SeedTripDate, N'PICKUP', '07:00', '08:10', '2026-09-01 07:03:00', '2026-09-01 08:13:00', 3, N'COMPLETED', 1, 1),
+      (2, 1, 1, 1, 2, @MgtTrn7,  N'DRIVER', @SeedTripDate, N'DROP',   '15:00', '15:55', '2026-09-01 15:02:00', '2026-09-01 15:58:00', 3, N'COMPLETED', 1, 1),
+      -- Branch 1: Bus 2 (Driver: Suresh Naidu -> @MgtTrn8)
+      (3, 1, 1, 2, 3, @MgtTrn8,  N'DRIVER', @SeedTripDate, N'PICKUP', '07:00', '08:10', '2026-09-01 07:01:00', '2026-09-01 08:12:00', 2, N'COMPLETED', 1, 1),
+      (4, 1, 1, 2, 4, @MgtTrn8,  N'DRIVER', @SeedTripDate, N'DROP',   '15:00', '15:55', '2026-09-01 15:04:00', '2026-09-01 15:59:00', 4, N'COMPLETED', 1, 1),
+      -- Branch 2: Bus 3 (Driver: Vijay Reddy -> @MgtTrn9)
+      (5, 1, 2, 3, 5, @MgtTrn9,  N'DRIVER', @SeedTripDate, N'PICKUP', '07:00', '08:10', '2026-09-01 07:02:00', '2026-09-01 08:11:00', 1, N'COMPLETED', 1, 1),
+      (6, 1, 2, 3, 6, @MgtTrn9,  N'DRIVER', @SeedTripDate, N'DROP',   '15:00', '15:55', '2026-09-01 15:01:00', '2026-09-01 15:56:00', 1, N'COMPLETED', 1, 1),
+      -- Branch 2: Bus 4 (Driver: Prakash Rao -> @MgtTrn10)
+      (7, 1, 2, 4, 7, @MgtTrn10, N'DRIVER', @SeedTripDate, N'PICKUP', '07:00', '08:10', '2026-09-01 07:05:00', '2026-09-01 08:14:00', 4, N'COMPLETED', 1, 1),
+      (8, 1, 2, 4, 8, @MgtTrn10, N'DRIVER', @SeedTripDate, N'DROP',   '15:00', '15:55', '2026-09-01 15:03:00', '2026-09-01 15:57:00', 2, N'COMPLETED', 1, 1);
     SET IDENTITY_INSERT transport_schema.trip OFF;
     PRINT N'✔ Seeded transport_schema.trip (8 trips: 4 Pickup + 4 Drop)';
 
@@ -547,11 +577,13 @@ BEGIN TRY
        AND EXISTS (
            SELECT 1
            FROM transport_schema.staff ts
-           INNER JOIN management_schema.management_staff ms ON ms.user_id = ts.user_id
-           WHERE ts.user_id IS NOT NULL
+           LEFT JOIN management_schema.management_staff ms ON ms.management_staff_id = ts.management_staff_id
+           WHERE ms.management_staff_id IS NULL
+              OR ms.role_name <> N'TRANSPORT_STAFF'
+              OR ISNULL(ms.user_id, -1) <> ISNULL(ts.user_id, -1)
        )
     BEGIN
-        RAISERROR(N'Classification integrity error: transport_schema.staff user_id overlaps with management_schema.management_staff.', 16, 1);
+        RAISERROR(N'Classification integrity error: transport_schema.staff must map 1:1 to management_schema.management_staff (TRANSPORT_STAFF).', 16, 1);
     END;
 
     IF EXISTS (

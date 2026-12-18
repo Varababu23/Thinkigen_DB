@@ -186,11 +186,12 @@ GO
 
 -- If vehicle_route exists with old un-normalized route_stop_id column,
 -- OR vehicle exists without UQ_transport_vehicle_scope,
--- OR staff exists without UQ_transport_staff_role,
+-- OR staff exists without UQ_transport_staff_role or still uses legacy staff_id,
 -- drop all legacy transport tables and rebuild cleanly to the hardened architecture.
 IF (OBJECT_ID(N'transport_schema.vehicle_route', N'U') IS NOT NULL AND COL_LENGTH(N'transport_schema.vehicle_route', N'route_stop_id') IS NOT NULL)
    OR (OBJECT_ID(N'transport_schema.vehicle', N'U') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UQ_transport_vehicle_scope' AND object_id = OBJECT_ID(N'transport_schema.vehicle')))
    OR (OBJECT_ID(N'transport_schema.staff', N'U') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UQ_transport_staff_role' AND object_id = OBJECT_ID(N'transport_schema.staff')))
+   OR (OBJECT_ID(N'transport_schema.staff', N'U') IS NOT NULL AND COL_LENGTH(N'transport_schema.staff', N'staff_id') IS NOT NULL)
 BEGIN
     PRINT N'Detected legacy transport schema. Upgrading all transport tables to hardened architecture...';
     DROP PROCEDURE IF EXISTS transport_schema.usp_assign_student_transport;
@@ -231,7 +232,7 @@ IF OBJECT_ID(N'transport_schema.staff', N'U') IS NOT NULL
    )
 BEGIN
     CREATE UNIQUE NONCLUSTERED INDEX UQ_transport_staff_role
-        ON transport_schema.staff (staff_id, staff_type);
+        ON transport_schema.staff (management_staff_id, staff_type);
 END;
 GO
 
@@ -243,7 +244,7 @@ IF OBJECT_ID(N'transport_schema.staff', N'U') IS NOT NULL
    )
 BEGIN
     CREATE UNIQUE NONCLUSTERED INDEX UQ_transport_staff_scope
-        ON transport_schema.staff (school_id, branch_id, staff_id);
+        ON transport_schema.staff (school_id, branch_id, management_staff_id);
 END;
 GO
 
@@ -468,7 +469,7 @@ IF OBJECT_ID(N'[transport_schema].[staff]', N'U') IS NULL
 BEGIN
 CREATE TABLE [transport_schema].[staff](
 
-	[staff_id] [bigint] IDENTITY(1,1) NOT NULL,
+	[management_staff_id] [bigint] NOT NULL,
 
 	[school_id] [bigint] NOT NULL,
 
@@ -508,7 +509,7 @@ CREATE TABLE [transport_schema].[staff](
 
 (
 
-	[staff_id] ASC
+	[management_staff_id] ASC
 
 )WITH (STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
 
@@ -516,7 +517,7 @@ CREATE TABLE [transport_schema].[staff](
 
 (
 
-	[staff_id] ASC,
+	[management_staff_id] ASC,
 
 	[staff_type] ASC
 
@@ -530,7 +531,7 @@ CREATE TABLE [transport_schema].[staff](
 
 	[branch_id] ASC,
 
-	[staff_id] ASC
+	[management_staff_id] ASC
 
 )WITH (STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 
@@ -1815,6 +1816,19 @@ BEGIN
     ALTER TABLE [transport_schema].[staff] CHECK CONSTRAINT [FK_transport_staff_user]
 END
 GO
+IF OBJECT_ID(N'management_schema.management_staff', N'U') IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_transport_staff_management_staff')
+BEGIN
+    ALTER TABLE [transport_schema].[staff]  WITH CHECK ADD  CONSTRAINT [FK_transport_staff_management_staff] FOREIGN KEY([management_staff_id])
+
+REFERENCES [management_schema].[management_staff] ([management_staff_id])
+END
+GO
+IF EXISTS (SELECT 1 FROM sys.objects WHERE name = N'FK_transport_staff_management_staff')
+BEGIN
+    ALTER TABLE [transport_schema].[staff] CHECK CONSTRAINT [FK_transport_staff_management_staff]
+END
+GO
 IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_trip_branch')
 BEGIN
     ALTER TABLE [transport_schema].[trip]  WITH CHECK ADD  CONSTRAINT [FK_trip_branch] FOREIGN KEY([branch_id])
@@ -1855,7 +1869,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_trip_driver')
 BEGIN
     ALTER TABLE [transport_schema].[trip]  WITH CHECK ADD  CONSTRAINT [FK_trip_driver] FOREIGN KEY([driver_id], [driver_type_enforcer])
 
-REFERENCES [transport_schema].[staff] ([staff_id], [staff_type])
+REFERENCES [transport_schema].[staff] ([management_staff_id], [staff_type])
 END
 GO
 IF EXISTS (SELECT 1 FROM sys.objects WHERE name = N'FK_trip_driver')

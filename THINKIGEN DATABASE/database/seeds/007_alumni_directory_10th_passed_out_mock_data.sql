@@ -69,8 +69,8 @@ BEGIN TRY
         SET IDENTITY_INSERT management_schema.school_class OFF;
 
         SET IDENTITY_INSERT management_schema.section ON;
-        INSERT INTO management_schema.section (section_id, class_id, section_name, is_active, created_by)
-        VALUES (101, 101, N'A', 1, @AdminUserId);
+        INSERT INTO management_schema.section (section_id, school_id, branch_id, class_id, section_name, is_active, created_by)
+        VALUES (101, 1, 1, 101, N'A', 1, @AdminUserId);
         SET IDENTITY_INSERT management_schema.section OFF;
     END;
 
@@ -83,8 +83,8 @@ BEGIN TRY
         SET IDENTITY_INSERT management_schema.school_class OFF;
 
         SET IDENTITY_INSERT management_schema.section ON;
-        INSERT INTO management_schema.section (section_id, class_id, section_name, is_active, created_by)
-        VALUES (102, 102, N'A', 1, @AdminUserId);
+        INSERT INTO management_schema.section (section_id, school_id, branch_id, class_id, section_name, is_active, created_by)
+        VALUES (102, 1, 2, 102, N'A', 1, @AdminUserId);
         SET IDENTITY_INSERT management_schema.section OFF;
     END;
 
@@ -97,8 +97,8 @@ BEGIN TRY
         SET IDENTITY_INSERT management_schema.school_class OFF;
 
         SET IDENTITY_INSERT management_schema.section ON;
-        INSERT INTO management_schema.section (section_id, class_id, section_name, is_active, created_by)
-        VALUES (103, 103, N'A', 1, @AdminUserId);
+        INSERT INTO management_schema.section (section_id, school_id, branch_id, class_id, section_name, is_active, created_by)
+        VALUES (103, 2, 3, 103, N'A', 1, @AdminUserId);
         SET IDENTITY_INSERT management_schema.section OFF;
     END;
 
@@ -111,8 +111,8 @@ BEGIN TRY
         SET IDENTITY_INSERT management_schema.school_class OFF;
 
         SET IDENTITY_INSERT management_schema.section ON;
-        INSERT INTO management_schema.section (section_id, class_id, section_name, is_active, created_by)
-        VALUES (104, 104, N'A', 1, @AdminUserId);
+        INSERT INTO management_schema.section (section_id, school_id, branch_id, class_id, section_name, is_active, created_by)
+        VALUES (104, 2, 4, 104, N'A', 1, @AdminUserId);
         SET IDENTITY_INSERT management_schema.section OFF;
     END;
 

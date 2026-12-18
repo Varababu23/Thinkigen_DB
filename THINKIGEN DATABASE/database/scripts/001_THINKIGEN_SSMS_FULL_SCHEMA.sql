@@ -1,4 +1,4 @@
-/*
+﻿/*
     THINKIGEN ERP - Full SQL Server Schema
     Paste this entire file into SSMS and execute it as one query.
 
@@ -530,6 +530,16 @@ BEGIN
         ALTER TABLE management_schema.school_class
             ADD CONSTRAINT UQ_school_class_branch_name UNIQUE NONCLUSTERED (school_id, branch_id, class_name);
     END;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.indexes
+        WHERE name = N'UQ_school_class_branch_scope'
+          AND object_id = OBJECT_ID(N'management_schema.school_class')
+    )
+    BEGIN
+        CREATE UNIQUE NONCLUSTERED INDEX UQ_school_class_branch_scope
+            ON management_schema.school_class (school_id, branch_id, class_id);
+    END;
 END;
 GO
 
@@ -538,6 +548,8 @@ BEGIN
     CREATE TABLE management_schema.section
     (
         section_id         BIGINT          NOT NULL IDENTITY(1, 1),
+        school_id          BIGINT          NOT NULL,
+        branch_id          BIGINT          NOT NULL,
         class_id           BIGINT          NOT NULL,
         section_name       NVARCHAR(50)    NOT NULL,
         room_number        NVARCHAR(50)    NULL,
@@ -550,96 +562,37 @@ BEGIN
         row_version        ROWVERSION      NOT NULL,
         CONSTRAINT PK_section PRIMARY KEY CLUSTERED (section_id),
         CONSTRAINT UQ_section_class_name UNIQUE NONCLUSTERED (class_id, section_name),
+        CONSTRAINT UQ_section_branch_class_name UNIQUE NONCLUSTERED (school_id, branch_id, class_id, section_name),
         CONSTRAINT CK_section_capacity CHECK (capacity > 0 AND capacity <= 150),
+        CONSTRAINT FK_section_school FOREIGN KEY (school_id) REFERENCES management_schema.school (school_id),
+        CONSTRAINT FK_section_branch FOREIGN KEY (branch_id) REFERENCES management_schema.branch (branch_id),
+        CONSTRAINT FK_section_branch_scope FOREIGN KEY (school_id, branch_id) REFERENCES management_schema.branch (school_id, branch_id),
         CONSTRAINT FK_section_class FOREIGN KEY (class_id) REFERENCES management_schema.school_class (class_id),
+        CONSTRAINT FK_section_class_branch_scope FOREIGN KEY (school_id, branch_id, class_id) REFERENCES management_schema.school_class (school_id, branch_id, class_id),
         CONSTRAINT FK_section_created_by FOREIGN KEY (created_by) REFERENCES security_schema.users (user_id),
         CONSTRAINT FK_section_updated_by FOREIGN KEY (updated_by) REFERENCES security_schema.users (user_id)
     );
 END;
 GO
 
-IF OBJECT_ID(N'management_schema.section', N'U') IS NOT NULL
-BEGIN
-    SET XACT_ABORT ON;
-
-    IF COL_LENGTH(N'management_schema.section', N'room_number') IS NULL
-    BEGIN
-        ALTER TABLE management_schema.section
-            ADD room_number NVARCHAR(50) NULL;
-    END;
-
-    IF COL_LENGTH(N'management_schema.section', N'capacity') IS NULL
-    BEGIN
-        ALTER TABLE management_schema.section
-            ADD capacity INT NULL;
-    END;
-END;
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_section_room_number'
+      AND object_id = OBJECT_ID(N'management_schema.section')
+)
+    CREATE NONCLUSTERED INDEX IX_section_room_number
+        ON management_schema.section (room_number)
+        WHERE room_number IS NOT NULL;
 GO
 
-IF OBJECT_ID(N'management_schema.section', N'U') IS NOT NULL
-   AND EXISTS (SELECT 1 FROM management_schema.section WHERE capacity IS NULL OR room_number IS NULL)
-BEGIN
-    UPDATE management_schema.section
-    SET capacity = 40
-    WHERE capacity IS NULL;
-
-    UPDATE management_schema.section
-    SET room_number = CASE
-        WHEN section_id BETWEEN 1 AND 10  THEN CAST(100 + section_id AS NVARCHAR(50))
-        WHEN section_id BETWEEN 11 AND 20 THEN CAST(200 + (section_id - 10) AS NVARCHAR(50))
-        WHEN section_id BETWEEN 21 AND 30 THEN CAST(300 + (section_id - 20) AS NVARCHAR(50))
-        WHEN section_id BETWEEN 31 AND 40 THEN CAST(400 + (section_id - 30) AS NVARCHAR(50))
-        ELSE CAST(100 + section_id AS NVARCHAR(50))
-    END
-    WHERE room_number IS NULL;
-END;
-GO
-
-IF OBJECT_ID(N'management_schema.section', N'U') IS NOT NULL
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM sys.default_constraints
-        WHERE name = N'DF_section_capacity'
-          AND parent_object_id = OBJECT_ID(N'management_schema.section')
-    )
-    BEGIN
-        ALTER TABLE management_schema.section
-            ADD CONSTRAINT DF_section_capacity DEFAULT (40) FOR capacity;
-    END;
-
-    IF EXISTS (
-        SELECT 1 FROM sys.columns
-        WHERE object_id = OBJECT_ID(N'management_schema.section')
-          AND name = N'capacity'
-          AND is_nullable = 1
-    )
-    BEGIN
-        ALTER TABLE management_schema.section
-            ALTER COLUMN capacity INT NOT NULL;
-    END;
-
-    IF NOT EXISTS (
-        SELECT 1 FROM sys.check_constraints
-        WHERE name = N'CK_section_capacity'
-          AND parent_object_id = OBJECT_ID(N'management_schema.section')
-    )
-    BEGIN
-        ALTER TABLE management_schema.section
-            WITH CHECK ADD CONSTRAINT CK_section_capacity
-            CHECK (capacity > 0 AND capacity <= 150);
-    END;
-
-    IF NOT EXISTS (
-        SELECT 1 FROM sys.indexes
-        WHERE name = N'IX_section_room_number'
-          AND object_id = OBJECT_ID(N'management_schema.section')
-    )
-    BEGIN
-        CREATE NONCLUSTERED INDEX IX_section_room_number
-            ON management_schema.section (room_number)
-            WHERE room_number IS NOT NULL;
-    END;
-END;
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_section_branch_active'
+      AND object_id = OBJECT_ID(N'management_schema.section')
+)
+    CREATE NONCLUSTERED INDEX IX_section_branch_active
+        ON management_schema.section (school_id, branch_id, is_active)
+        INCLUDE (section_id, class_id, section_name, room_number, capacity);
 GO
 
 IF OBJECT_ID(N'management_schema.subject', N'U') IS NULL
@@ -760,6 +713,9 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_school_class_branch_a
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UQ_section_class_scope' AND object_id = OBJECT_ID(N'management_schema.section'))
     CREATE UNIQUE NONCLUSTERED INDEX UQ_section_class_scope ON management_schema.section (class_id, section_id);
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UQ_section_branch_scope' AND object_id = OBJECT_ID(N'management_schema.section'))
+    CREATE UNIQUE NONCLUSTERED INDEX UQ_section_branch_scope ON management_schema.section (school_id, branch_id, class_id, section_id);
 GO
 
 /* -------------------------------------------------------------------------- */
@@ -1022,6 +978,7 @@ BEGIN
                 N'HR_ADMIN',
                 N'LIBRARIAN',
                 N'TRANSPORT_MANAGER',
+                N'TRANSPORT_STAFF',
                 N'SPORTS_OFFICER',
                 N'FACILITIES_MANAGER',
                 N'IT_ADMIN'
@@ -1096,7 +1053,7 @@ BEGIN
            WHEN ms.branch_id IS NULL AND ms.role_name = N'SUPER_ADMIN' THEN N'Information Technology'
            WHEN ms.role_name IN (N'SUPER_ADMIN', N'IT_ADMIN') THEN N'Information Technology'
            WHEN ms.role_name IN (N'PRINCIPAL', N'VICE_PRINCIPAL', N'BRANCH_HEAD', N'ACADEMIC_COORDINATOR', N'EXAM_CONTROLLER', N'CHAIRMAN', N'DIRECTOR', N'TRUSTEE', N'SPORTS_OFFICER') THEN N'Academic Administration'
-           WHEN ms.role_name = N'TRANSPORT_MANAGER' THEN N'Transportation'
+           WHEN ms.role_name IN (N'TRANSPORT_MANAGER', N'TRANSPORT_STAFF') THEN N'Transportation'
            WHEN ms.role_name = N'FINANCE_OFFICER' THEN N'Finance & Accounts'
            WHEN ms.role_name = N'LIBRARIAN' THEN N'Library Services'
            ELSE N'General Administration'
@@ -4540,6 +4497,11 @@ GO
 /* 0. CLEANUP: DROP EXISTING TABLES IN REVERSE DEPENDENCY ORDER               */
 /* -------------------------------------------------------------------------- */
 
+IF OBJECT_ID(N'finance_schema.FK_fee_payment_transaction_library_borrow', N'F') IS NOT NULL
+    ALTER TABLE finance_schema.fee_payment_transaction
+        DROP CONSTRAINT FK_fee_payment_transaction_library_borrow;
+GO
+
 IF OBJECT_ID(N'library_schema.library_book_borrow', N'U') IS NOT NULL
     DROP TABLE library_schema.library_book_borrow;
 GO
@@ -4828,6 +4790,8 @@ CREATE TABLE library_schema.library_book_borrow
     returned_to            BIGINT          NULL,
     issued_by              BIGINT          NOT NULL,
     remarks                NVARCHAR(500)   NULL,
+    fine_amount            DECIMAL(12,2)   NOT NULL CONSTRAINT DF_library_book_borrow_fine_amount DEFAULT (0.00),
+    fine_status            NVARCHAR(20)    NOT NULL CONSTRAINT DF_library_book_borrow_fine_status DEFAULT (N'NONE'),
     is_active              BIT             NOT NULL CONSTRAINT DF_library_book_borrow_is_active DEFAULT (1),
     updated_at             DATETIME2(0)    NOT NULL CONSTRAINT DF_library_book_borrow_updated_at DEFAULT (SYSUTCDATETIME()),
     updated_by             BIGINT          NULL,
@@ -4846,6 +4810,20 @@ CREATE TABLE library_schema.library_book_borrow
         (borrow_status = N'RETURNED' AND returned_at IS NOT NULL AND returned_to IS NOT NULL)
         OR
         (borrow_status IN (N'ACTIVE', N'OVERDUE', N'LOST') AND returned_at IS NULL AND returned_to IS NULL)
+    ),
+    CONSTRAINT CK_library_book_borrow_fine_amount CHECK
+        (fine_amount >= 0.00),
+    CONSTRAINT CK_library_book_borrow_fine_status CHECK
+        (fine_status IN (N'NONE', N'PENDING', N'PAID', N'WAIVED')),
+    CONSTRAINT CK_library_book_borrow_fine_consistency CHECK
+    (
+        (fine_amount = 0.00 AND fine_status = N'NONE')
+        OR
+        (
+            fine_amount > 0.00
+            AND fine_status IN (N'PENDING', N'PAID', N'WAIVED')
+            AND borrow_status IN (N'OVERDUE', N'LOST', N'RETURNED')
+        )
     ),
 
     -- Composite & Referential Foreign Keys
@@ -4925,6 +4903,13 @@ CREATE NONCLUSTERED INDEX IX_library_book_borrow_lost
     ON library_schema.library_book_borrow (school_id, branch_id, updated_at)
     INCLUDE (student_id, book_id, book_copy_id)
     WHERE borrow_status = N'LOST';
+GO
+
+-- Assessed fines index (for PENDING / PAID / WAIVED library fines)
+CREATE NONCLUSTERED INDEX IX_library_book_borrow_fine_status
+    ON library_schema.library_book_borrow (school_id, branch_id, academic_year_id, student_id, fine_status)
+    INCLUDE (borrow_status, fine_amount, book_id, book_copy_id, updated_at)
+    WHERE fine_amount > 0.00;
 GO
 
 /* -------------------------------------------------------------------------- */
@@ -5132,11 +5117,12 @@ GO
 
 -- If vehicle_route exists with old un-normalized route_stop_id column,
 -- OR vehicle exists without UQ_transport_vehicle_scope,
--- OR staff exists without UQ_transport_staff_role,
+-- OR staff exists without UQ_transport_staff_role or still uses legacy staff_id,
 -- drop all legacy transport tables and rebuild cleanly to the hardened architecture.
 IF (OBJECT_ID(N'transport_schema.vehicle_route', N'U') IS NOT NULL AND COL_LENGTH(N'transport_schema.vehicle_route', N'route_stop_id') IS NOT NULL)
    OR (OBJECT_ID(N'transport_schema.vehicle', N'U') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UQ_transport_vehicle_scope' AND object_id = OBJECT_ID(N'transport_schema.vehicle')))
    OR (OBJECT_ID(N'transport_schema.staff', N'U') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UQ_transport_staff_role' AND object_id = OBJECT_ID(N'transport_schema.staff')))
+   OR (OBJECT_ID(N'transport_schema.staff', N'U') IS NOT NULL AND COL_LENGTH(N'transport_schema.staff', N'staff_id') IS NOT NULL)
 BEGIN
     PRINT N'Detected legacy transport schema. Upgrading all transport tables to hardened architecture...';
     DROP PROCEDURE IF EXISTS transport_schema.usp_assign_student_transport;
@@ -5177,7 +5163,7 @@ IF OBJECT_ID(N'transport_schema.staff', N'U') IS NOT NULL
    )
 BEGIN
     CREATE UNIQUE NONCLUSTERED INDEX UQ_transport_staff_role
-        ON transport_schema.staff (staff_id, staff_type);
+        ON transport_schema.staff (management_staff_id, staff_type);
 END;
 GO
 
@@ -5189,7 +5175,7 @@ IF OBJECT_ID(N'transport_schema.staff', N'U') IS NOT NULL
    )
 BEGIN
     CREATE UNIQUE NONCLUSTERED INDEX UQ_transport_staff_scope
-        ON transport_schema.staff (school_id, branch_id, staff_id);
+        ON transport_schema.staff (school_id, branch_id, management_staff_id);
 END;
 GO
 
@@ -5414,7 +5400,7 @@ IF OBJECT_ID(N'[transport_schema].[staff]', N'U') IS NULL
 BEGIN
 CREATE TABLE [transport_schema].[staff](
 
-	[staff_id] [bigint] IDENTITY(1,1) NOT NULL,
+	[management_staff_id] [bigint] NOT NULL,
 
 	[school_id] [bigint] NOT NULL,
 
@@ -5454,7 +5440,7 @@ CREATE TABLE [transport_schema].[staff](
 
 (
 
-	[staff_id] ASC
+	[management_staff_id] ASC
 
 )WITH (STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
 
@@ -5462,7 +5448,7 @@ CREATE TABLE [transport_schema].[staff](
 
 (
 
-	[staff_id] ASC,
+	[management_staff_id] ASC,
 
 	[staff_type] ASC
 
@@ -5476,7 +5462,7 @@ CREATE TABLE [transport_schema].[staff](
 
 	[branch_id] ASC,
 
-	[staff_id] ASC
+	[management_staff_id] ASC
 
 )WITH (STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 
@@ -6761,6 +6747,19 @@ BEGIN
     ALTER TABLE [transport_schema].[staff] CHECK CONSTRAINT [FK_transport_staff_user]
 END
 GO
+IF OBJECT_ID(N'management_schema.management_staff', N'U') IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_transport_staff_management_staff')
+BEGIN
+    ALTER TABLE [transport_schema].[staff]  WITH CHECK ADD  CONSTRAINT [FK_transport_staff_management_staff] FOREIGN KEY([management_staff_id])
+
+REFERENCES [management_schema].[management_staff] ([management_staff_id])
+END
+GO
+IF EXISTS (SELECT 1 FROM sys.objects WHERE name = N'FK_transport_staff_management_staff')
+BEGIN
+    ALTER TABLE [transport_schema].[staff] CHECK CONSTRAINT [FK_transport_staff_management_staff]
+END
+GO
 IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_trip_branch')
 BEGIN
     ALTER TABLE [transport_schema].[trip]  WITH CHECK ADD  CONSTRAINT [FK_trip_branch] FOREIGN KEY([branch_id])
@@ -6801,7 +6800,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_trip_driver')
 BEGIN
     ALTER TABLE [transport_schema].[trip]  WITH CHECK ADD  CONSTRAINT [FK_trip_driver] FOREIGN KEY([driver_id], [driver_type_enforcer])
 
-REFERENCES [transport_schema].[staff] ([staff_id], [staff_type])
+REFERENCES [transport_schema].[staff] ([management_staff_id], [staff_type])
 END
 GO
 IF EXISTS (SELECT 1 FROM sys.objects WHERE name = N'FK_trip_driver')
@@ -9167,6 +9166,7 @@ BEGIN
         gateway_transaction_id     NVARCHAR(100) NULL,
         transaction_reference      NVARCHAR(100) NULL,
         parent_transaction_id      BIGINT NULL,
+        borrow_id                  BIGINT NULL,
         remarks                    NVARCHAR(500) NULL,
         paid_at                    DATETIME2(0) NOT NULL CONSTRAINT DF_fee_payment_transaction_paid_at DEFAULT (SYSUTCDATETIME()),
         created_at                 DATETIME2(0) NOT NULL CONSTRAINT DF_fee_payment_transaction_created_at DEFAULT (SYSUTCDATETIME()),
@@ -9198,6 +9198,11 @@ BEGIN
         CONSTRAINT CK_fee_payment_transaction_refund_parent CHECK (
             (transaction_type = N'REFUND' AND parent_transaction_id IS NOT NULL)
             OR (transaction_type = N'PAYMENT' AND parent_transaction_id IS NULL)
+        ),
+
+        /* Library Borrow Link: borrow_id is only allowed when fee_type = OTHER */
+        CONSTRAINT CK_fee_payment_transaction_library_borrow CHECK (
+            borrow_id IS NULL OR fee_type = N'OTHER'
         ),
 
         /* Parent Transaction Self-Reference */
@@ -9368,6 +9373,425 @@ BEGIN
     CREATE NONCLUSTERED INDEX IX_fee_payment_transaction_parent
         ON finance_schema.fee_payment_transaction (parent_transaction_id)
         WHERE parent_transaction_id IS NOT NULL;
+END;
+GO
+
+/* Library Borrow FK & Lookup Index on fee_payment_transaction */
+IF OBJECT_ID(N'finance_schema.fee_payment_transaction', N'U') IS NOT NULL
+   AND COL_LENGTH(N'finance_schema.fee_payment_transaction', N'borrow_id') IS NOT NULL
+   AND OBJECT_ID(N'library_schema.library_book_borrow', N'U') IS NOT NULL
+   AND NOT EXISTS (
+       SELECT 1 FROM sys.foreign_keys
+       WHERE name = N'FK_fee_payment_transaction_library_borrow'
+         AND parent_object_id = OBJECT_ID(N'finance_schema.fee_payment_transaction')
+   )
+BEGIN
+    ALTER TABLE finance_schema.fee_payment_transaction
+        ADD CONSTRAINT FK_fee_payment_transaction_library_borrow
+        FOREIGN KEY (borrow_id) REFERENCES library_schema.library_book_borrow (borrow_id);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_fee_payment_transaction_borrow_id'
+      AND object_id = OBJECT_ID(N'finance_schema.fee_payment_transaction')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_fee_payment_transaction_borrow_id
+        ON finance_schema.fee_payment_transaction (borrow_id, status)
+        WHERE borrow_id IS NOT NULL;
+END;
+GO
+
+/* -------------------------------------------------------------------------- */
+/* 7. TRANSACTIONAL LIBRARY FINE <-> STUDENT OTHER FEE SYNC PROCEDURES        */
+/* -------------------------------------------------------------------------- */
+
+CREATE OR ALTER PROCEDURE library_schema.usp_assess_library_borrow_fine
+    @borrow_id      BIGINT,
+    @borrow_status  NVARCHAR(20),
+    @fine_amount    DECIMAL(12,2),
+    @remarks        NVARCHAR(500) = NULL,
+    @updated_by     BIGINT,
+    @waive_fine     BIT = 0,
+    @returned_to    BIGINT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF @borrow_status NOT IN (N'OVERDUE', N'LOST', N'RETURNED')
+        THROW 51001, N'Fines may only be assessed or updated for OVERDUE, LOST, or RETURNED borrows.', 1;
+
+    IF @fine_amount < 0.00
+        THROW 51002, N'fine_amount must be greater than or equal to 0.00.', 1;
+
+    BEGIN TRANSACTION;
+
+    DECLARE
+        @school_id          BIGINT,
+        @branch_id          BIGINT,
+        @academic_year_id   BIGINT,
+        @student_id         BIGINT,
+        @book_id            BIGINT,
+        @book_copy_id       BIGINT,
+        @cur_borrow_status  NVARCHAR(20),
+        @cur_fine_amount    DECIMAL(12,2),
+        @cur_fine_status    NVARCHAR(20);
+
+    SELECT
+        @school_id         = bb.school_id,
+        @branch_id         = bb.branch_id,
+        @academic_year_id  = bb.academic_year_id,
+        @student_id        = bb.student_id,
+        @book_id           = bb.book_id,
+        @book_copy_id      = bb.book_copy_id,
+        @cur_borrow_status = bb.borrow_status,
+        @cur_fine_amount   = bb.fine_amount,
+        @cur_fine_status   = bb.fine_status
+    FROM library_schema.library_book_borrow AS bb WITH (UPDLOCK, HOLDLOCK)
+    WHERE bb.borrow_id = @borrow_id;
+
+    IF @school_id IS NULL
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51003, N'library_book_borrow record not found.', 1;
+    END;
+
+    IF @cur_fine_status = N'PAID' AND (@fine_amount <> @cur_fine_amount OR @waive_fine = 1)
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51004, N'Cannot modify or waive an already PAID library fine.', 1;
+    END;
+
+    DECLARE @old_charge DECIMAL(12,2) = CASE
+        WHEN @cur_fine_status IN (N'PENDING', N'PAID') THEN @cur_fine_amount
+        ELSE CAST(0.00 AS DECIMAL(12,2))
+    END;
+
+    DECLARE @target_fine_amount DECIMAL(12,2);
+    DECLARE @target_fine_status NVARCHAR(20);
+    DECLARE @new_charge DECIMAL(12,2);
+
+    IF @waive_fine = 1
+    BEGIN
+        SET @target_fine_amount = CASE WHEN @fine_amount > 0.00 THEN @fine_amount ELSE @cur_fine_amount END;
+        IF @target_fine_amount <= 0.00
+        BEGIN
+            ROLLBACK TRANSACTION;
+            THROW 51005, N'Cannot waive a zero library fine.', 1;
+        END;
+        SET @target_fine_status = N'WAIVED';
+        SET @new_charge = CAST(0.00 AS DECIMAL(12,2));
+    END
+    ELSE IF @fine_amount = 0.00
+    BEGIN
+        SET @target_fine_amount = CAST(0.00 AS DECIMAL(12,2));
+        SET @target_fine_status = N'NONE';
+        SET @new_charge = CAST(0.00 AS DECIMAL(12,2));
+    END
+    ELSE
+    BEGIN
+        SET @target_fine_amount = @fine_amount;
+        SET @target_fine_status = CASE WHEN @cur_fine_status = N'PAID' THEN N'PAID' ELSE N'PENDING' END;
+        SET @new_charge = @fine_amount;
+    END;
+
+    DECLARE @charge_delta DECIMAL(12,2) = @new_charge - @old_charge;
+
+    UPDATE library_schema.library_book_borrow
+    SET
+        borrow_status    = @borrow_status,
+        returned_at      = CASE WHEN @borrow_status = N'RETURNED' THEN COALESCE(returned_at, SYSUTCDATETIME()) ELSE NULL END,
+        returned_to      = CASE WHEN @borrow_status = N'RETURNED' THEN COALESCE(returned_to, @returned_to, @updated_by) ELSE NULL END,
+        fine_amount      = @target_fine_amount,
+        fine_status      = @target_fine_status,
+        remarks          = COALESCE(@remarks, remarks),
+        updated_at       = SYSUTCDATETIME(),
+        updated_by       = @updated_by
+    WHERE borrow_id = @borrow_id;
+
+    -- Keep physical copy status & book inventory synced
+    DECLARE @old_copy_status NVARCHAR(20);
+    DECLARE @new_copy_status NVARCHAR(20) = CASE
+        WHEN @borrow_status = N'OVERDUE'  THEN N'OVERDUE'
+        WHEN @borrow_status = N'LOST'     THEN N'LOST'
+        ELSE N'AVAILABLE'
+    END;
+
+    SELECT @old_copy_status = bc.copy_status
+    FROM library_schema.library_book_copy AS bc WITH (UPDLOCK, HOLDLOCK)
+    WHERE bc.book_copy_id = @book_copy_id;
+
+    IF @old_copy_status IS NOT NULL AND @old_copy_status <> @new_copy_status
+    BEGIN
+        UPDATE library_schema.library_book_copy
+        SET
+            copy_status = @new_copy_status,
+            updated_at  = SYSUTCDATETIME(),
+            updated_by  = @updated_by
+        WHERE book_copy_id = @book_copy_id;
+
+        UPDATE b
+        SET
+            b.available_copies = ISNULL((
+                SELECT COUNT(*)
+                FROM library_schema.library_book_copy AS c
+                WHERE c.book_id = b.book_id
+                  AND c.is_active = 1
+                  AND c.copy_status = N'AVAILABLE'
+            ), 0),
+            b.updated_at = SYSUTCDATETIME(),
+            b.updated_by = @updated_by
+        FROM library_schema.library_book AS b
+        WHERE b.book_id = @book_id;
+    END;
+
+    IF @charge_delta <> 0.00
+    BEGIN
+        DECLARE
+            @student_fee_record_id BIGINT,
+            @other_fee_amount      DECIMAL(12,2),
+            @other_fee_paid        DECIMAL(12,2),
+            @term1_total_amount    DECIMAL(12,2),
+            @term2_total_amount    DECIMAL(12,2),
+            @term3_total_amount    DECIMAL(12,2),
+            @scholarship_amount    DECIMAL(12,2),
+            @total_paid_amount     DECIMAL(12,2);
+
+        SELECT
+            @student_fee_record_id = sfr.student_fee_record_id,
+            @other_fee_amount      = sfr.other_fee_amount,
+            @other_fee_paid        = sfr.other_fee_paid,
+            @term1_total_amount    = sfr.term1_total_amount,
+            @term2_total_amount    = sfr.term2_total_amount,
+            @term3_total_amount    = sfr.term3_total_amount,
+            @scholarship_amount    = sfr.scholarship_amount,
+            @total_paid_amount     = sfr.total_paid_amount
+        FROM finance_schema.student_fee_record AS sfr WITH (UPDLOCK, HOLDLOCK)
+        WHERE sfr.school_id = @school_id
+          AND sfr.branch_id = @branch_id
+          AND sfr.academic_year_id = @academic_year_id
+          AND sfr.student_id = @student_id;
+
+        IF @student_fee_record_id IS NULL
+        BEGIN
+            ROLLBACK TRANSACTION;
+            THROW 51006, N'No finance_schema.student_fee_record exists for the student in this school, branch, and academic year.', 1;
+        END;
+
+        DECLARE @new_other_amount DECIMAL(12,2) = @other_fee_amount + @charge_delta;
+        IF @new_other_amount < @other_fee_paid
+        BEGIN
+            ROLLBACK TRANSACTION;
+            THROW 51007, N'Cannot reduce OTHER fee below already paid amount.', 1;
+        END;
+
+        DECLARE @new_other_balance DECIMAL(12,2) = @new_other_amount - @other_fee_paid;
+        DECLARE @new_other_status NVARCHAR(20) = CASE
+            WHEN @new_other_amount = 0.00 AND @other_fee_paid = 0.00 THEN N'NOT_APPLICABLE'
+            WHEN @other_fee_paid = 0.00 THEN N'PENDING'
+            WHEN @other_fee_paid < @new_other_amount THEN N'PARTIAL'
+            ELSE N'PAID'
+        END;
+
+        DECLARE @new_total_fee DECIMAL(12,2) = (@term1_total_amount + @term2_total_amount + @term3_total_amount + @new_other_amount) - @scholarship_amount;
+        DECLARE @new_total_balance DECIMAL(12,2) = @new_total_fee - @total_paid_amount;
+        DECLARE @new_overall_status NVARCHAR(20) = CASE
+            WHEN @new_total_fee = 0.00 AND @total_paid_amount = 0.00 THEN N'PAID'
+            WHEN @total_paid_amount = 0.00 THEN N'PENDING'
+            WHEN @total_paid_amount >= @new_total_fee THEN N'PAID'
+            ELSE N'PARTIAL'
+        END;
+
+        UPDATE finance_schema.student_fee_record
+        SET
+            other_fee_amount     = @new_other_amount,
+            other_fee_balance    = @new_other_balance,
+            other_fee_status     = @new_other_status,
+            total_fee_amount     = @new_total_fee,
+            total_balance_amount = @new_total_balance,
+            overall_status       = @new_overall_status,
+            updated_at           = SYSUTCDATETIME(),
+            updated_by           = @updated_by
+        WHERE student_fee_record_id = @student_fee_record_id;
+    END;
+
+    COMMIT TRANSACTION;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE finance_schema.usp_pay_student_library_fine
+    @borrow_id                        BIGINT,
+    @payment_method                   NVARCHAR(20),
+    @collected_by                     BIGINT,
+    @amount                           DECIMAL(12,2) = NULL,
+    @payment_gateway                  NVARCHAR(50) = NULL,
+    @gateway_transaction_id           NVARCHAR(100) = NULL,
+    @transaction_reference            NVARCHAR(100) = NULL,
+    @receipt_number                   NVARCHAR(20) = NULL,
+    @remarks                          NVARCHAR(500) = NULL,
+    @new_fee_payment_transaction_id   BIGINT = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF @payment_method NOT IN (N'CASH', N'CARD', N'UPI', N'BANK_TRANSFER', N'CHEQUE', N'ONLINE')
+        THROW 51010, N'Invalid payment_method.', 1;
+
+    BEGIN TRANSACTION;
+
+    DECLARE
+        @school_id        BIGINT,
+        @branch_id        BIGINT,
+        @academic_year_id BIGINT,
+        @student_id       BIGINT,
+        @borrow_status    NVARCHAR(20),
+        @fine_amount      DECIMAL(12,2),
+        @fine_status      NVARCHAR(20);
+
+    SELECT
+        @school_id        = bb.school_id,
+        @branch_id        = bb.branch_id,
+        @academic_year_id = bb.academic_year_id,
+        @student_id       = bb.student_id,
+        @borrow_status    = bb.borrow_status,
+        @fine_amount      = bb.fine_amount,
+        @fine_status      = bb.fine_status
+    FROM library_schema.library_book_borrow AS bb WITH (UPDLOCK, HOLDLOCK)
+    WHERE bb.borrow_id = @borrow_id;
+
+    IF @school_id IS NULL
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51011, N'library_book_borrow record not found.', 1;
+    END;
+
+    IF @fine_status <> N'PENDING' OR @fine_amount <= 0.00
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51012, N'Only library borrows with a positive PENDING fine can be settled.', 1;
+    END;
+
+    DECLARE @pay_amount DECIMAL(12,2) = COALESCE(@amount, @fine_amount);
+    IF @pay_amount <> @fine_amount
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51013, N'Payment amount must match the assessed fine_amount to settle this fine.', 1;
+    END;
+
+    DECLARE
+        @student_fee_record_id BIGINT,
+        @class_id              BIGINT,
+        @section_id            BIGINT,
+        @other_fee_amount      DECIMAL(12,2),
+        @other_fee_paid        DECIMAL(12,2),
+        @other_fee_balance     DECIMAL(12,2),
+        @total_fee_amount      DECIMAL(12,2),
+        @total_paid_amount     DECIMAL(12,2);
+
+    SELECT
+        @student_fee_record_id = sfr.student_fee_record_id,
+        @class_id              = sfr.class_id,
+        @section_id            = sfr.section_id,
+        @other_fee_amount      = sfr.other_fee_amount,
+        @other_fee_paid        = sfr.other_fee_paid,
+        @other_fee_balance     = sfr.other_fee_balance,
+        @total_fee_amount      = sfr.total_fee_amount,
+        @total_paid_amount     = sfr.total_paid_amount
+    FROM finance_schema.student_fee_record AS sfr WITH (UPDLOCK, HOLDLOCK)
+    WHERE sfr.school_id = @school_id
+      AND sfr.branch_id = @branch_id
+      AND sfr.academic_year_id = @academic_year_id
+      AND sfr.student_id = @student_id;
+
+    IF @student_fee_record_id IS NULL
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51014, N'Matching finance_schema.student_fee_record not found.', 1;
+    END;
+
+    IF @other_fee_balance < @pay_amount
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51015, N'student_fee_record.other_fee_balance is smaller than the library fine amount.', 1;
+    END;
+
+    IF @receipt_number IS NULL
+    BEGIN
+        DECLARE @year_str NCHAR(4) = CAST(YEAR(SYSUTCDATETIME()) AS NCHAR(4));
+        DECLARE @next_seq INT;
+
+        SELECT @next_seq = ISNULL(MAX(TRY_CAST(RIGHT(fpt.receipt_number, 6) AS INT)), 0) + 1
+        FROM finance_schema.fee_payment_transaction AS fpt WITH (UPDLOCK, HOLDLOCK)
+        WHERE fpt.receipt_number LIKE CONCAT(N'FEE-', @year_str, N'-%');
+
+        SET @receipt_number = CONCAT(N'FEE-', @year_str, N'-', RIGHT(CONCAT(N'000000', CAST(@next_seq AS NVARCHAR(10))), 6));
+    END;
+
+    DECLARE @final_remarks NVARCHAR(500) = COALESCE(
+        @remarks,
+        CONCAT(N'Library fine payment for borrow #', CAST(@borrow_id AS NVARCHAR(20)), N' (', @borrow_status, N')')
+    );
+
+    INSERT INTO finance_schema.fee_payment_transaction
+    (
+        student_fee_record_id, school_id, branch_id, academic_year_id,
+        student_id, class_id, section_id,
+        fee_type, term_number, transaction_type, status,
+        amount, receipt_number, payment_method,
+        payment_gateway, gateway_transaction_id, transaction_reference,
+        parent_transaction_id, borrow_id, remarks, paid_at, created_by
+    )
+    VALUES
+    (
+        @student_fee_record_id, @school_id, @branch_id, @academic_year_id,
+        @student_id, @class_id, @section_id,
+        N'OTHER', NULL, N'PAYMENT', N'SUCCESS',
+        @pay_amount, @receipt_number, @payment_method,
+        @payment_gateway, @gateway_transaction_id, @transaction_reference,
+        NULL, @borrow_id, @final_remarks, SYSUTCDATETIME(), @collected_by
+    );
+
+    SET @new_fee_payment_transaction_id = SCOPE_IDENTITY();
+
+    DECLARE @new_other_paid DECIMAL(12,2) = @other_fee_paid + @pay_amount;
+    DECLARE @new_other_balance DECIMAL(12,2) = @other_fee_amount - @new_other_paid;
+    DECLARE @new_other_status NVARCHAR(20) = CASE
+        WHEN @new_other_paid < @other_fee_amount THEN N'PARTIAL'
+        ELSE N'PAID'
+    END;
+
+    DECLARE @new_total_paid DECIMAL(12,2) = @total_paid_amount + @pay_amount;
+    DECLARE @new_total_balance DECIMAL(12,2) = @total_fee_amount - @new_total_paid;
+    DECLARE @new_overall_status NVARCHAR(20) = CASE
+        WHEN @new_total_paid >= @total_fee_amount THEN N'PAID'
+        ELSE N'PARTIAL'
+    END;
+
+    UPDATE finance_schema.student_fee_record
+    SET
+        other_fee_paid       = @new_other_paid,
+        other_fee_balance    = @new_other_balance,
+        other_fee_status     = @new_other_status,
+        total_paid_amount    = @new_total_paid,
+        total_balance_amount = @new_total_balance,
+        overall_status       = @new_overall_status,
+        updated_at           = SYSUTCDATETIME(),
+        updated_by           = @collected_by
+    WHERE student_fee_record_id = @student_fee_record_id;
+
+    UPDATE library_schema.library_book_borrow
+    SET
+        fine_status  = N'PAID',
+        remarks      = COALESCE(@remarks, remarks),
+        updated_at   = SYSUTCDATETIME(),
+        updated_by   = @collected_by
+    WHERE borrow_id = @borrow_id;
+
+    COMMIT TRANSACTION;
 END;
 GO
 /* END INLINE MIGRATION: 016_finance.sql */

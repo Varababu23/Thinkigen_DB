@@ -108,14 +108,26 @@ var validator = {
                         required: ["entity_type", "entity_id"],
                         additionalProperties: false,
                         properties: {
-                            // EXAMPLES: "STUDENT", "TEACHER", "ANNOUNCEMENT", "ASSIGNMENT", "HOMEWORK",
-                            //           "LEAVE", "GRIEVANCE", "COMMUNICATION", "COMMUNITY_POST",
+                            // EXAMPLES: "STUDENT", "TEACHER", "ADMIN", "MANAGEMENT", "FINANCE", "TRANSPORT",
+                            //           "PRINCIPAL", "VICE_PRINCIPAL", "LIBRARY", "ANNOUNCEMENT", "ASSIGNMENT",
+                            //           "HOMEWORK", "LEAVE", "GRIEVANCE", "COMMUNICATION", "COMMUNITY_POST",
                             //           "TEACHER_LEAVE_APPLICATION", "TEACHER_GRIEVANCE"
+                            // NOTE: Non-teaching staff entity types ("ADMIN", "MANAGEMENT", "FINANCE",
+                            //       "TRANSPORT", "PRINCIPAL", "VICE_PRINCIPAL", "LIBRARY") use
+                            //       management_schema.management_staff.management_staff_id as owner.entity_id
+                            //       (transport_schema.staff.management_staff_id shares the same ID 1:1).
                             entity_type: {
                                 bsonType: "string",
                                 enum: [
                                     "STUDENT",
                                     "TEACHER",
+                                    "ADMIN",
+                                    "MANAGEMENT",
+                                    "FINANCE",
+                                    "TRANSPORT",
+                                    "PRINCIPAL",
+                                    "VICE_PRINCIPAL",
+                                    "LIBRARY",
                                     "ANNOUNCEMENT",
                                     "ASSIGNMENT",
                                     "HOMEWORK",
@@ -128,6 +140,8 @@ var validator = {
                                 ]
                             },
                             // PURPOSE: Owning business entity identifier | REQUIRED.
+                            // Non-teaching staff roles ("ADMIN", "MANAGEMENT", "FINANCE", "TRANSPORT",
+                            // "PRINCIPAL", "VICE_PRINCIPAL", "LIBRARY") reference management_staff_id.
                             // Supports BSON Int32, BSON Int64, or an application-generated category-prefixed string.
                             entity_id: {
                                 oneOf: [
@@ -163,6 +177,13 @@ var validator = {
                                 enum: [
                                     "STUDENT_DOCUMENT",
                                     "TEACHER_DOCUMENT",
+                                    "ADMIN_DOCUMENT",
+                                    "MANAGEMENT_DOCUMENT",
+                                    "FINANCE_DOCUMENT",
+                                    "TRANSPORT_DOCUMENT",
+                                    "PRINCIPAL_DOCUMENT",
+                                    "VICE_PRINCIPAL_DOCUMENT",
+                                    "LIBRARY_DOCUMENT",
                                     "ANNOUNCEMENT",
                                     "ASSIGNMENT",
                                     "HOMEWORK",
@@ -261,8 +282,7 @@ var validator = {
                             "original_name",
                             "extension",
                             "mime_type",
-                            "size_bytes",
-                            "checksum_sha256"
+                            "size_bytes"
                         ],
                         additionalProperties: false,
                         properties: {
@@ -282,8 +302,13 @@ var validator = {
                             },
                             // PURPOSE: Actual byte length; must be greater than zero.
                             size_bytes: { bsonType: ["int", "long"], minimum: 1 },
-                            // PURPOSE: SHA-256 of actual file bytes for integrity and optional deduplication.
-                            checksum_sha256: { bsonType: "string", pattern: "^[a-fA-F0-9]{64}$" }
+                            // PURPOSE: Optional SHA-256 of actual file bytes; validated when non-null.
+                            checksum_sha256: {
+                                oneOf: [
+                                    { bsonType: "null" },
+                                    { bsonType: "string", pattern: "^[a-fA-F0-9]{64}$" }
+                                ]
+                            }
                         }
                     },
                     // ============================================================
@@ -366,8 +391,7 @@ var validator = {
                                                     "original_name",
                                                     "extension",
                                                     "mime_type",
-                                                    "size_bytes",
-                                                    "checksum_sha256"
+                                                    "size_bytes"
                                                 ],
                                                 additionalProperties: false,
                                                 properties: {
@@ -383,7 +407,12 @@ var validator = {
                                                         maxLength: 200
                                                     },
                                                     size_bytes: { bsonType: ["int", "long"], minimum: 1 },
-                                                    checksum_sha256: { bsonType: "string", pattern: "^[a-fA-F0-9]{64}$" }
+                                                    checksum_sha256: {
+                                                        oneOf: [
+                                                            { bsonType: "null" },
+                                                            { bsonType: "string", pattern: "^[a-fA-F0-9]{64}$" }
+                                                        ]
+                                                    }
                                                 }
                                             },
                                             storage: {
@@ -577,6 +606,13 @@ var validator = {
             $or: [
                 { "owner.entity_type": "STUDENT", "classification.category": "STUDENT_DOCUMENT" },
                 { "owner.entity_type": "TEACHER", "classification.category": "TEACHER_DOCUMENT" },
+                { "owner.entity_type": "ADMIN", "classification.category": "ADMIN_DOCUMENT" },
+                { "owner.entity_type": "MANAGEMENT", "classification.category": "MANAGEMENT_DOCUMENT" },
+                { "owner.entity_type": "FINANCE", "classification.category": "FINANCE_DOCUMENT" },
+                { "owner.entity_type": "TRANSPORT", "classification.category": "TRANSPORT_DOCUMENT" },
+                { "owner.entity_type": "PRINCIPAL", "classification.category": "PRINCIPAL_DOCUMENT" },
+                { "owner.entity_type": "VICE_PRINCIPAL", "classification.category": "VICE_PRINCIPAL_DOCUMENT" },
+                { "owner.entity_type": "LIBRARY", "classification.category": "LIBRARY_DOCUMENT" },
                 { "owner.entity_type": "ANNOUNCEMENT", "classification.category": "ANNOUNCEMENT" },
                 { "owner.entity_type": "ASSIGNMENT", "classification.category": "ASSIGNMENT" },
                 { "owner.entity_type": "HOMEWORK", "classification.category": "HOMEWORK" },
@@ -625,7 +661,19 @@ var validator = {
         {
             $or: [
                 { "owner.entity_type": { $ne: "STUDENT" } },
-                { "copies.softcopy.status": "AVAILABLE" },
+                {
+                    "lifecycle.status": "UPLOADING",
+                    "copies.softcopy.status": "PROCESSING",
+                    "copies.hardcopy.status": "NOT_SUBMITTED"
+                },
+                {
+                    "lifecycle.status": "ACTIVE",
+                    "copies.softcopy.status": "AVAILABLE"
+                },
+                {
+                    "lifecycle.status": { $ne: "UPLOADING" },
+                    "copies.softcopy.status": "AVAILABLE"
+                },
                 { "copies.hardcopy.status": "SUBMITTED" }
             ]
         },

@@ -304,8 +304,146 @@ try {
     } catch (e) { nonStudentCopiesRejected = (e.code === 121); }
     assert(nonStudentCopiesRejected, "Test 9b: Non-student record cannot use copies (Error 121).");
 
+    // 10. Pending Student upload via POST /admin/me/document (UPLOADING + PROCESSING + NOT_SUBMITTED, no checksum)
+    coll.insertOne({
+        document_id: "DOC-TEST-ADM-PENDING-01",
+        tenant: { school_id: NumberInt(1), branch_id: NumberInt(1), academic_year_id: NumberInt(1) },
+        owner: { entity_type: "STUDENT", entity_id: NumberInt(5004) },
+        classification: { category: "STUDENT_DOCUMENT", sub_category: "AADHAAR", attachment_type: "SUPPORTING_DOCUMENT" },
+        copies: {
+            softcopy: {
+                status: "PROCESSING",
+                file: {
+                    original_name: "aadhaar.pdf",
+                    extension: "pdf",
+                    mime_type: "application/pdf",
+                    size_bytes: NumberInt(51200)
+                },
+                storage: {
+                    provider: "AWS_S3",
+                    bucket: "thinkigen-private-documents",
+                    object_key: "school/1/students/5004/DOC-TEST-ADM-PENDING-01/aadhaar.pdf",
+                    version_id: null
+                }
+            },
+            hardcopy: { status: "NOT_SUBMITTED" }
+        },
+        security: { visibility: "PRIVATE" },
+        lifecycle: { status: "UPLOADING", deleted_at: null, deleted_by: null },
+        uploaded_by: NumberInt(1),
+        created_at: new Date(),
+        updated_at: new Date()
+    });
+    assert(coll.findOne({ document_id: "DOC-TEST-ADM-PENDING-01" }) !== null, "Test 10a: Pending upload (UPLOADING + PROCESSING + NOT_SUBMITTED, no checksum_sha256) accepted.");
+
+    // Transition pending upload to completed upload (ACTIVE + AVAILABLE) with valid SHA-256
+    coll.updateOne(
+        { document_id: "DOC-TEST-ADM-PENDING-01" },
+        {
+            $set: {
+                "lifecycle.status": "ACTIVE",
+                "copies.softcopy.status": "AVAILABLE",
+                "copies.softcopy.file.checksum_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                updated_at: new Date()
+            }
+        }
+    );
+    const completedPending = coll.findOne({ document_id: "DOC-TEST-ADM-PENDING-01" });
+    assert(completedPending.lifecycle.status === "ACTIVE" && completedPending.copies.softcopy.status === "AVAILABLE", "Test 10b: Completed upload (ACTIVE + AVAILABLE + valid SHA-256) accepted.");
+
+    // Reject invalid checksum_sha256 format when supplied
+    let invalidChecksumRejected = false;
+    try {
+        coll.updateOne(
+            { document_id: "DOC-TEST-ADM-PENDING-01" },
+            { $set: { "copies.softcopy.file.checksum_sha256": "bad-checksum-value" } }
+        );
+    } catch (e) { invalidChecksumRejected = (e.code === 121); }
+    assert(invalidChecksumRejected, "Test 10c: Invalid checksum_sha256 rejected with Error 121.");
+
+    // Reject invalid state mismatch (ACTIVE + PROCESSING + NOT_SUBMITTED)
+    let activeProcessingRejected = false;
+    try {
+        coll.insertOne({
+            document_id: "DOC-TEST-ADM-ERR-06",
+            tenant: { school_id: NumberInt(1) },
+            owner: { entity_type: "STUDENT", entity_id: NumberInt(5005) },
+            classification: { category: "STUDENT_DOCUMENT", attachment_type: "CERTIFICATE" },
+            copies: {
+                softcopy: {
+                    status: "PROCESSING",
+                    file: { original_name: "x.pdf", extension: "pdf", mime_type: "application/pdf", size_bytes: NumberInt(100) },
+                    storage: { provider: "AWS_S3", bucket: "b", object_key: "k-active-proc" }
+                },
+                hardcopy: { status: "NOT_SUBMITTED" }
+            },
+            security: { visibility: "PRIVATE" },
+            lifecycle: { status: "ACTIVE", deleted_at: null, deleted_by: null },
+            uploaded_by: NumberInt(1),
+            created_at: new Date(),
+            updated_at: new Date()
+        });
+    } catch (e) { activeProcessingRejected = (e.code === 121); }
+    assert(activeProcessingRejected, "Test 10d: Invalid ACTIVE + PROCESSING + NOT_SUBMITTED rejected with Error 121.");
+
+    // 11. Role-specific staff profile documents (ADMIN, MANAGEMENT, FINANCE, TRANSPORT, PRINCIPAL, VICE_PRINCIPAL, LIBRARY) + mismatch checks
+    [
+        { et: "ADMIN", cat: "ADMIN_DOCUMENT", id: 2, key: "school/1/branches/1/admins/2/DOC-TEST-ADM-ROLE-1/id.pdf" },
+        { et: "MANAGEMENT", cat: "MANAGEMENT_DOCUMENT", id: 1, key: "school/1/branches/1/management/1/DOC-TEST-ADM-ROLE-2/letter.pdf" },
+        { et: "FINANCE", cat: "FINANCE_DOCUMENT", id: 7, key: "school/1/branches/1/finance/7/DOC-TEST-ADM-ROLE-3/cert.pdf" },
+        { et: "TRANSPORT", cat: "TRANSPORT_DOCUMENT", id: 15, key: "school/1/branches/1/transport/15/DOC-TEST-ADM-ROLE-4/license.pdf" },
+        { et: "PRINCIPAL", cat: "PRINCIPAL_DOCUMENT", id: 3, key: "school/1/branches/1/principals/3/DOC-TEST-ADM-ROLE-5/order.pdf" },
+        { et: "VICE_PRINCIPAL", cat: "VICE_PRINCIPAL_DOCUMENT", id: 5, key: "school/1/branches/1/vice-principals/5/DOC-TEST-ADM-ROLE-6/order.pdf" },
+        { et: "LIBRARY", cat: "LIBRARY_DOCUMENT", id: 10, key: "school/1/branches/1/library/10/DOC-TEST-ADM-ROLE-7/cert.pdf" }
+    ].forEach((tc, idx) => {
+        const docId = "DOC-TEST-ADM-ROLE-" + (idx + 1);
+        coll.insertOne({
+            document_id: docId,
+            tenant: { school_id: NumberInt(1), branch_id: NumberInt(1), academic_year_id: NumberInt(1) },
+            owner: { entity_type: tc.et, entity_id: NumberInt(tc.id) },
+            classification: { category: tc.cat, sub_category: "PROFILE_ID", attachment_type: "CERTIFICATE" },
+            file: {
+                original_name: "profile_doc.pdf",
+                extension: "pdf",
+                mime_type: "application/pdf",
+                size_bytes: NumberInt(24576),
+                checksum_sha256: null
+            },
+            storage: {
+                provider: "AWS_S3",
+                bucket: "thinkigen-private-documents",
+                object_key: tc.key,
+                version_id: null
+            },
+            security: { visibility: "PRIVATE" },
+            lifecycle: { status: "ACTIVE", deleted_at: null, deleted_by: null },
+            uploaded_by: NumberInt(1),
+            created_at: new Date(),
+            updated_at: new Date()
+        });
+        assert(coll.findOne({ document_id: docId }) !== null, "Test 11" + String.fromCharCode(97 + idx) + ": " + tc.et + " / " + tc.cat + " profile document inserted.");
+    });
+
+    let mismatchedRoleRejected = false;
+    try {
+        coll.insertOne({
+            document_id: "DOC-TEST-ADM-ERR-07",
+            tenant: { school_id: NumberInt(1) },
+            owner: { entity_type: "FINANCE", entity_id: NumberInt(15) },
+            classification: { category: "ADMIN_DOCUMENT", attachment_type: "CERTIFICATE" },
+            file: { original_name: "bad.pdf", extension: "pdf", mime_type: "application/pdf", size_bytes: NumberInt(100) },
+            storage: { provider: "AWS_S3", bucket: "b", object_key: "school/1/k-mismatch" },
+            security: { visibility: "PRIVATE" },
+            lifecycle: { status: "ACTIVE", deleted_at: null, deleted_by: null },
+            uploaded_by: NumberInt(1),
+            created_at: new Date(),
+            updated_at: new Date()
+        });
+    } catch (e) { mismatchedRoleRejected = (e.code === 121); }
+    assert(mismatchedRoleRejected, "Test 11e: Mismatched role/category (FINANCE + ADMIN_DOCUMENT) rejected with Error 121.");
+
     coll.deleteMany({ document_id: { $regex: "^DOC-TEST-ADM-" } });
-    assert(coll.countDocuments({ document_id: { $regex: "^DOC-TEST-ADM-" } }) === 0, "Test 10: Cleanup completed.");
+    assert(coll.countDocuments({ document_id: { $regex: "^DOC-TEST-ADM-" } }) === 0, "Test 12: Cleanup completed.");
 
     print("========================================================================");
     print("ALL " + testsPassed + " STUDENT COPIES INTEGRATION TESTS PASSED!");

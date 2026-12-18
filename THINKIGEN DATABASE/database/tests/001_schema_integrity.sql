@@ -225,14 +225,32 @@ IF NOT EXISTS (
     INSERT INTO #schema_test_failures (test_name, detail)
     VALUES (N'transport_staff_user_id_uq', N'UQ_transport_staff_user_id filtered unique index missing on transport_schema.staff');
 
-IF EXISTS (
-    SELECT 1
-    FROM management_schema.management_staff ms
-    INNER JOIN transport_schema.staff ts ON ts.user_id = ms.user_id
-    WHERE ms.user_id IS NOT NULL
+IF COL_LENGTH(N'transport_schema.staff', N'staff_id') IS NOT NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'transport_staff_legacy_staff_id', N'Legacy column staff_id must be renamed/replaced with management_staff_id on transport_schema.staff');
+
+IF COL_LENGTH(N'transport_schema.staff', N'management_staff_id') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'transport_staff_management_staff_id', N'management_staff_id missing on transport_schema.staff');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_transport_staff_management_staff'
+      AND parent_object_id = OBJECT_ID(N'transport_schema.staff')
 )
     INSERT INTO #schema_test_failures (test_name, detail)
-    VALUES (N'staff_user_classification_overlap', N'user_id overlap detected between management_schema.management_staff and transport_schema.staff');
+    VALUES (N'transport_staff_management_staff_fk', N'FK_transport_staff_management_staff missing on transport_schema.staff');
+
+IF EXISTS (
+    SELECT 1
+    FROM transport_schema.staff ts
+    LEFT JOIN management_schema.management_staff ms ON ms.management_staff_id = ts.management_staff_id
+    WHERE ms.management_staff_id IS NULL
+       OR ms.role_name <> N'TRANSPORT_STAFF'
+       OR ISNULL(ms.user_id, -1) <> ISNULL(ts.user_id, -1)
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'transport_staff_management_staff_parity', N'transport_schema.staff must map 1:1 to management_schema.management_staff (TRANSPORT_STAFF)');
 
 IF EXISTS (
     SELECT 1
@@ -510,6 +528,88 @@ IF NOT EXISTS (
     INSERT INTO #schema_test_failures (test_name, detail)
     VALUES (N'tsa_active_scope_index', N'UX_teacher_subject_assignment_active_scope filtered index missing');
 
+IF COL_LENGTH(N'management_schema.section', N'school_id') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'section_school_id_exists', N'school_id column missing from management_schema.section');
+
+IF COL_LENGTH(N'management_schema.section', N'branch_id') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'section_branch_id_exists', N'branch_id column missing from management_schema.section');
+
+IF EXISTS (
+    SELECT 1 FROM sys.columns
+    WHERE object_id = OBJECT_ID(N'management_schema.section')
+      AND name IN (N'school_id', N'branch_id')
+      AND is_nullable = 1
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'section_scope_not_null', N'school_id and branch_id on management_schema.section must be NOT NULL');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_section_school'
+      AND parent_object_id = OBJECT_ID(N'management_schema.section')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'section_school_fk', N'FK_section_school foreign key missing');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_section_branch'
+      AND parent_object_id = OBJECT_ID(N'management_schema.section')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'section_branch_fk', N'FK_section_branch foreign key missing');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_section_branch_scope'
+      AND parent_object_id = OBJECT_ID(N'management_schema.section')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'section_branch_scope_fk', N'FK_section_branch_scope composite foreign key missing');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_section_class_branch_scope'
+      AND parent_object_id = OBJECT_ID(N'management_schema.section')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'section_class_branch_scope_fk', N'FK_section_class_branch_scope composite foreign key missing');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'UQ_section_branch_class_name'
+      AND object_id = OBJECT_ID(N'management_schema.section')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'section_branch_class_name_uq', N'UQ_section_branch_class_name unique key missing');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'UQ_section_branch_scope'
+      AND object_id = OBJECT_ID(N'management_schema.section')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'section_branch_scope_index', N'UQ_section_branch_scope index missing');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_section_branch_active'
+      AND object_id = OBJECT_ID(N'management_schema.section')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'section_branch_active_index', N'IX_section_branch_active index missing');
+
+IF EXISTS (
+    SELECT 1
+    FROM management_schema.section s
+    INNER JOIN management_schema.school_class sc ON sc.class_id = s.class_id
+    WHERE s.school_id <> sc.school_id OR s.branch_id <> sc.branch_id
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'section_school_class_parity', N'management_schema.section has rows whose (school_id, branch_id) differs from school_class');
+
 IF COL_LENGTH(N'management_schema.section', N'room_number') IS NULL
     INSERT INTO #schema_test_failures (test_name, detail)
     VALUES (N'section_room_number_exists', N'room_number column missing from management_schema.section');
@@ -641,6 +741,75 @@ IF EXISTS (
 )
     INSERT INTO #schema_test_failures (test_name, detail)
     VALUES (N'library_book_pub_year_valid', N'library_schema.library_book contains rows with invalid publication_year');
+
+IF COL_LENGTH(N'library_schema.library_book_borrow', N'fine_amount') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'library_borrow_fine_amount_exists', N'fine_amount column missing from library_schema.library_book_borrow');
+
+IF COL_LENGTH(N'library_schema.library_book_borrow', N'fine_status') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'library_borrow_fine_status_exists', N'fine_status column missing from library_schema.library_book_borrow');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.check_constraints
+    WHERE name = N'CK_library_book_borrow_fine_consistency'
+      AND parent_object_id = OBJECT_ID(N'library_schema.library_book_borrow')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'library_borrow_fine_consistency_check', N'CK_library_book_borrow_fine_consistency constraint missing');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_library_book_borrow_fine_status'
+      AND object_id = OBJECT_ID(N'library_schema.library_book_borrow')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'library_borrow_fine_status_index', N'IX_library_book_borrow_fine_status index missing');
+
+IF COL_LENGTH(N'finance_schema.fee_payment_transaction', N'borrow_id') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'fee_payment_transaction_borrow_id_exists', N'borrow_id column missing from finance_schema.fee_payment_transaction');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_fee_payment_transaction_library_borrow'
+      AND parent_object_id = OBJECT_ID(N'finance_schema.fee_payment_transaction')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'fee_payment_transaction_borrow_fk', N'FK_fee_payment_transaction_library_borrow foreign key missing');
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_fee_payment_transaction_borrow_id'
+      AND object_id = OBJECT_ID(N'finance_schema.fee_payment_transaction')
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'fee_payment_transaction_borrow_index', N'IX_fee_payment_transaction_borrow_id index missing');
+
+IF OBJECT_ID(N'library_schema.usp_assess_library_borrow_fine', N'P') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'library_assess_fine_sp_exists', N'library_schema.usp_assess_library_borrow_fine stored procedure missing');
+
+IF OBJECT_ID(N'finance_schema.usp_pay_student_library_fine', N'P') IS NULL
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'finance_pay_library_fine_sp_exists', N'finance_schema.usp_pay_student_library_fine stored procedure missing');
+
+IF EXISTS (
+    SELECT 1
+    FROM library_schema.library_book_borrow AS bb
+    WHERE bb.fine_status = N'PAID'
+      AND bb.fine_amount > 0.00
+      AND NOT EXISTS (
+          SELECT 1
+          FROM finance_schema.fee_payment_transaction AS fpt
+          WHERE fpt.borrow_id = bb.borrow_id
+            AND fpt.fee_type = N'OTHER'
+            AND fpt.transaction_type = N'PAYMENT'
+            AND fpt.status = N'SUCCESS'
+      )
+)
+    INSERT INTO #schema_test_failures (test_name, detail)
+    VALUES (N'library_paid_fine_payment_history_parity', N'PAID library fine exists without matching OTHER fee payment transaction row');
 
 IF COL_LENGTH(N'management_schema.announcement', N'venue') IS NULL
     INSERT INTO #schema_test_failures (test_name, detail)

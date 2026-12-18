@@ -86,7 +86,6 @@ BEGIN TRY SET IDENTITY_INSERT library_schema.library_book OFF; END TRY BEGIN CAT
 BEGIN TRY SET IDENTITY_INSERT library_schema.library_book_copy OFF; END TRY BEGIN CATCH END CATCH;
 BEGIN TRY SET IDENTITY_INSERT library_schema.library_book_borrow OFF; END TRY BEGIN CATCH END CATCH;
 BEGIN TRY SET IDENTITY_INSERT transport_schema.vehicle OFF; END TRY BEGIN CATCH END CATCH;
-BEGIN TRY SET IDENTITY_INSERT transport_schema.staff OFF; END TRY BEGIN CATCH END CATCH;
 BEGIN TRY SET IDENTITY_INSERT transport_schema.vehicle_route OFF; END TRY BEGIN CATCH END CATCH;
 BEGIN TRY SET IDENTITY_INSERT transport_schema.vehicle_route_stop OFF; END TRY BEGIN CATCH END CATCH;
 BEGIN TRY SET IDENTITY_INSERT transport_schema.trip OFF; END TRY BEGIN CATCH END CATCH;
@@ -188,7 +187,7 @@ BEGIN TRY
     SET IDENTITY_INSERT security_schema.users ON;
 
     -- 1.1 Management, Administrative & Transport Users (adm_, prn_, vpr_, trn_, fin_, lib_, sup_12XX@schoolname.edu)
-    --     Users 1..6, 15..22 -> management_schema.management_staff; Users 7..14 -> transport_schema.staff (4 Drivers, 4 Attendants)
+    --     Users 1..22 -> management_schema.management_staff; Users 7..14 also linked 1:1 in transport_schema.staff (4 Drivers, 4 Attendants)
     INSERT INTO security_schema.users
         (user_id,email_address,user_type,is_active,password_hash,password_plain_dev,password_set_at,failed_login_count,locked_until,last_login_at)
     VALUES
@@ -834,50 +833,50 @@ BEGIN TRY
 
     SET IDENTITY_INSERT management_schema.school_class OFF;
 
-    /* 40 Sections: Sections A and B for each of the 20 classes */
+    /* 40 Sections: Sections A and B for each of the 20 classes across branch_id=1 and branch_id=2 */
     SET IDENTITY_INSERT management_schema.section ON;
-    INSERT INTO management_schema.section(section_id,class_id,section_name,room_number,capacity,is_active,created_by)
+    INSERT INTO management_schema.section(section_id,school_id,branch_id,class_id,section_name,room_number,capacity,is_active,created_by)
     VALUES
-      (1,1,N'A',N'101',40,1,1),
-      (2,1,N'B',N'102',40,1,1),
-      (3,2,N'A',N'103',40,1,1),
-      (4,2,N'B',N'104',40,1,1),
-      (5,3,N'A',N'105',40,1,1),
-      (6,3,N'B',N'106',40,1,1),
-      (7,4,N'A',N'107',40,1,1),
-      (8,4,N'B',N'108',40,1,1),
-      (9,5,N'A',N'109',40,1,1),
-      (10,5,N'B',N'110',40,1,1),
-      (11,6,N'A',N'201',40,1,1),
-      (12,6,N'B',N'202',40,1,1),
-      (13,7,N'A',N'203',40,1,1),
-      (14,7,N'B',N'204',40,1,1),
-      (15,8,N'A',N'205',40,1,1),
-      (16,8,N'B',N'206',40,1,1),
-      (17,9,N'A',N'207',40,1,1),
-      (18,9,N'B',N'208',40,1,1),
-      (19,10,N'A',N'209',40,1,1),
-      (20,10,N'B',N'210',40,1,1),
-      (21,11,N'A',N'301',40,1,1),
-      (22,11,N'B',N'302',40,1,1),
-      (23,12,N'A',N'303',40,1,1),
-      (24,12,N'B',N'304',40,1,1),
-      (25,13,N'A',N'305',40,1,1),
-      (26,13,N'B',N'306',40,1,1),
-      (27,14,N'A',N'307',40,1,1),
-      (28,14,N'B',N'308',40,1,1),
-      (29,15,N'A',N'309',40,1,1),
-      (30,15,N'B',N'310',40,1,1),
-      (31,16,N'A',N'401',40,1,1),
-      (32,16,N'B',N'402',40,1,1),
-      (33,17,N'A',N'403',40,1,1),
-      (34,17,N'B',N'404',40,1,1),
-      (35,18,N'A',N'405',40,1,1),
-      (36,18,N'B',N'406',40,1,1),
-      (37,19,N'A',N'407',40,1,1),
-      (38,19,N'B',N'408',40,1,1),
-      (39,20,N'A',N'409',40,1,1),
-      (40,20,N'B',N'410',40,1,1);
+      (1,1,1,1,N'A',N'101',40,1,1),
+      (2,1,1,1,N'B',N'102',40,1,1),
+      (3,1,1,2,N'A',N'103',40,1,1),
+      (4,1,1,2,N'B',N'104',40,1,1),
+      (5,1,1,3,N'A',N'105',40,1,1),
+      (6,1,1,3,N'B',N'106',40,1,1),
+      (7,1,1,4,N'A',N'107',40,1,1),
+      (8,1,1,4,N'B',N'108',40,1,1),
+      (9,1,1,5,N'A',N'109',40,1,1),
+      (10,1,1,5,N'B',N'110',40,1,1),
+      (11,1,1,6,N'A',N'201',40,1,1),
+      (12,1,1,6,N'B',N'202',40,1,1),
+      (13,1,1,7,N'A',N'203',40,1,1),
+      (14,1,1,7,N'B',N'204',40,1,1),
+      (15,1,1,8,N'A',N'205',40,1,1),
+      (16,1,1,8,N'B',N'206',40,1,1),
+      (17,1,1,9,N'A',N'207',40,1,1),
+      (18,1,1,9,N'B',N'208',40,1,1),
+      (19,1,1,10,N'A',N'209',40,1,1),
+      (20,1,1,10,N'B',N'210',40,1,1),
+      (21,1,2,11,N'A',N'301',40,1,1),
+      (22,1,2,11,N'B',N'302',40,1,1),
+      (23,1,2,12,N'A',N'303',40,1,1),
+      (24,1,2,12,N'B',N'304',40,1,1),
+      (25,1,2,13,N'A',N'305',40,1,1),
+      (26,1,2,13,N'B',N'306',40,1,1),
+      (27,1,2,14,N'A',N'307',40,1,1),
+      (28,1,2,14,N'B',N'308',40,1,1),
+      (29,1,2,15,N'A',N'309',40,1,1),
+      (30,1,2,15,N'B',N'310',40,1,1),
+      (31,1,2,16,N'A',N'401',40,1,1),
+      (32,1,2,16,N'B',N'402',40,1,1),
+      (33,1,2,17,N'A',N'403',40,1,1),
+      (34,1,2,17,N'B',N'404',40,1,1),
+      (35,1,2,18,N'A',N'405',40,1,1),
+      (36,1,2,18,N'B',N'406',40,1,1),
+      (37,1,2,19,N'A',N'407',40,1,1),
+      (38,1,2,19,N'B',N'408',40,1,1),
+      (39,1,2,20,N'A',N'409',40,1,1),
+      (40,1,2,20,N'B',N'410',40,1,1);
 
     SET IDENTITY_INSERT management_schema.section OFF;
 
@@ -912,10 +911,11 @@ BEGIN TRY
     SET IDENTITY_INSERT management_schema.class_subject OFF;
 
     /* ============================================================
-       2.5. MANAGEMENT STAFF PROFILES (Users 1..6 and 15..22)
-       Note: Operational Transport Drivers & Attendants (Users 7..14)
-             are maintained exclusively in transport_schema.staff.
-       Management Emails: adm_, prn_, vpr_, trn_1206, fin_, lib_, sup_12XX@schoolname.edu
+       2.5. MANAGEMENT STAFF PROFILES (Users 1..22)
+       Note: Operational Transport Drivers & Attendants (Users 7..14, IDs 15..22)
+             are registered here with role_name = TRANSPORT_STAFF and linked 1:1
+             via management_staff_id in transport_schema.staff.
+       Management Emails: adm_, prn_, vpr_, trn_12XX, fin_, lib_, sup_12XX@schoolname.edu
        ============================================================ */
     /* ============================================================
        2.1 INSTITUTIONAL DEPARTMENTS (15 Rows: School 1 Trust + Branch 1 + Branch 2)
@@ -960,7 +960,15 @@ BEGIN TRY
       (11,19,1,1,6,N'LIBRARIAN',N'LIB-0002',N'Padma',NULL,N'Venkatesh',N'Senior Librarian',N'Library Services',N'lib_1219@schoolname.edu',N'+91 98450 11019',N'+91 98450 11919',N'FEMALE','2019-08-10',N'M.Lib.I.Sc, B.Sc',N'Central Library L-02',N'ACTIVE',1,1),
       (12,20,1,2,13,N'LIBRARIAN',N'LIB-0003',N'Qamar',NULL,N'Jahan',N'Campus Librarian',N'Library Services',N'lib_1220@schoolname.edu',N'+91 98450 11020',N'+91 98450 11920',N'FEMALE','2021-04-15',N'M.Lib.I.Sc, B.A',N'North Branch Lib L-03',N'ACTIVE',1,1),
       (13,21,1,2,13,N'LIBRARIAN',N'LIB-0004',N'Radha',NULL,N'Krishnan',N'Assistant Librarian',N'Library Services',N'lib_1221@schoolname.edu',N'+91 98450 11021',N'+91 98450 11921',N'FEMALE','2022-07-01',N'B.Lib.I.Sc, B.Com',N'North Branch Lib L-04',N'ACTIVE',1,1),
-      (14,22,1,NULL,1,N'SUPER_ADMIN',N'SUP-0001',N'Vikramaditya',NULL,N'Chakravarthy',N'Trust Super Administrator',N'Information Technology',N'sup_1222@schoolname.edu',N'+91 98450 11022',N'+91 98450 11922',N'MALE','2017-04-01',N'M.Tech, MBA (Systems Management)',N'Trust Executive Suite EX-01',N'ACTIVE',1,1);
+      (14,22,1,NULL,1,N'SUPER_ADMIN',N'SUP-0001',N'Vikramaditya',NULL,N'Chakravarthy',N'Trust Super Administrator',N'Information Technology',N'sup_1222@schoolname.edu',N'+91 98450 11022',N'+91 98450 11922',N'MALE','2017-04-01',N'M.Tech, MBA (Systems Management)',N'Trust Executive Suite EX-01',N'ACTIVE',1,1),
+      (15,7,1,1,4,N'TRANSPORT_STAFF',N'TRN-0002',N'Ravi',NULL,N'Kumar',N'School Bus Driver',N'Transportation',N'trn_1207@schoolname.edu',N'919800000001',N'+91 98450 11907',N'MALE','2019-06-01',N'Heavy Motor Vehicle (HMV) License',N'Fleet Bay B1-01',N'ACTIVE',1,1),
+      (16,8,1,1,4,N'TRANSPORT_STAFF',N'TRN-0003',N'Suresh',NULL,N'Naidu',N'School Bus Driver',N'Transportation',N'trn_1208@schoolname.edu',N'919800000002',N'+91 98450 11908',N'MALE','2020-03-15',N'Heavy Motor Vehicle (HMV) License',N'Fleet Bay B1-02',N'ACTIVE',1,1),
+      (17,9,1,2,11,N'TRANSPORT_STAFF',N'TRN-0004',N'Vijay',NULL,N'Reddy',N'School Bus Driver',N'Transportation',N'trn_1209@schoolname.edu',N'919800000003',N'+91 98450 11909',N'MALE','2018-08-01',N'Heavy Motor Vehicle (HMV) License',N'Fleet Bay B2-01',N'ACTIVE',1,1),
+      (18,10,1,2,11,N'TRANSPORT_STAFF',N'TRN-0005',N'Prakash',NULL,N'Rao',N'School Bus Driver',N'Transportation',N'trn_1210@schoolname.edu',N'919800000004',N'+91 98450 11910',N'MALE','2021-01-10',N'Heavy Motor Vehicle (HMV) License',N'Fleet Bay B2-02',N'ACTIVE',1,1),
+      (19,11,1,1,4,N'TRANSPORT_STAFF',N'TRN-0006',N'Mohan',NULL,N'Rao',N'Bus Attendant',N'Transportation',N'trn_1211@schoolname.edu',N'919800000005',N'+91 98450 11911',N'MALE','2021-06-01',N'First Aid & Student Safety Certified',N'Fleet Bay B1-03',N'ACTIVE',1,1),
+      (20,12,1,1,4,N'TRANSPORT_STAFF',N'TRN-0007',N'Karthik',NULL,N'Rao',N'Bus Attendant',N'Transportation',N'trn_1212@schoolname.edu',N'919800000006',N'+91 98450 11912',N'MALE','2022-04-01',N'First Aid & Student Safety Certified',N'Fleet Bay B1-04',N'ACTIVE',1,1),
+      (21,13,1,2,11,N'TRANSPORT_STAFF',N'TRN-0008',N'Imran',NULL,N'Ali',N'Bus Attendant',N'Transportation',N'trn_1213@schoolname.edu',N'919800000007',N'+91 98450 11913',N'MALE','2020-11-01',N'First Aid & Student Safety Certified',N'Fleet Bay B2-03',N'ACTIVE',1,1),
+      (22,14,1,2,11,N'TRANSPORT_STAFF',N'TRN-0009',N'Anil',NULL,N'Kumar',N'Bus Attendant',N'Transportation',N'trn_1214@schoolname.edu',N'919800000008',N'+91 98450 11914',N'MALE','2023-02-01',N'First Aid & Student Safety Certified',N'Fleet Bay B2-04',N'ACTIVE',1,1);
     SET IDENTITY_INSERT management_schema.management_staff OFF;
 
     /* ============================================================
@@ -4271,29 +4279,6 @@ BEGIN TRY
     (3, 3, N'UNDER_REVIEW', N'RESOLVED', 4, '2026-10-16 17:00:00', N'Waterproofing polymer coat applied on roof; front electrical conduit re-insulated.'),
     (4, 4, N'UNDER_REVIEW', N'RESOLVED', 1, '2026-10-22 16:00:00', N'Weekend supervision verified. Special allowance voucher approved for October payroll.'),
     (5, 5, N'RESOLVED', N'CLOSED', 101, '2026-10-19 11:00:00', N'Department confirmed circular distributed to all English teachers. Ticket closed.'),
-    (6, 6, N'RESOLVED', N'CLOSED', 144, '2026-10-24 10:00:00', N'Staff satisfied with administrative action taken. Ticket closed.'),
-    (7, 7, N'OPEN', N'UNDER_REVIEW', 4, '2026-10-28 09:30:00', N'Assigned to Network Administrator. Replacement Cisco 24-port Gigabit switch requisitioned.'),
-    (8, 8, N'UNDER_REVIEW', N'RESOLVED', 3, '2026-10-25 15:00:00', N'New galvanized steel chain-link section installed and concrete base fortified.'),
-    (9, 9, NULL, N'OPEN', 122, '2026-10-28 12:00:00', N'Urgent health & safety report submitted for expired corridor fire extinguisher.'),
-    (10, 10, N'UNDER_REVIEW', N'REJECTED', 4, '2026-10-18 16:00:00', N'Rejected for regular schedule: Saturday zero-period lab access provided as workaround.'),
-    (11, 11, N'UNDER_REVIEW', N'RESOLVED', 3, '2026-10-26 12:00:00', N'Equalizer profile re-tuned for auditorium acoustic dampening; mic capsule replaced.'),
-    (12, 12, NULL, N'OPEN', 171, '2026-10-29 11:30:00', N'Staff room printer hardware fault logged.');
-    SET IDENTITY_INSERT teachers_schema.teacher_grievance_status_history OFF;
-
-    /* ============================================================
-       13. LIBRARY (100 Titles, 400 Copies, 80 Circulation Borrows)
-       50 Titles Central Campus, 50 Titles North Campus
-       4 Copies per Title with Distinct Barcodes
-       ============================================================ */
-    SET IDENTITY_INSERT library_schema.library_book ON;
-    INSERT INTO library_schema.library_book
-      (book_id,school_id,branch_id,title,author,subject,category,language,edition,
-       description,total_copies,available_copies,is_active,created_by)
-    VALUES
-      -- Central Campus Books (1 to 50)
-      (1,1,1,N'English Grammar & Writing Essentials',N'R. Sharma',N'English',N'Academic',N'English',N'4th',N'Comprehensive grammar guide.',4,4,1,1),
-      (2,1,1,N'English Literature: Anthology of Modern Verse',N'M. Thomas',N'English',N'Literature',N'English',N'2nd',N'Prose and poetry selections.',4,4,1,1),
-      (3,1,1,N'Mathematics Foundations & Problem Solving',N'A. Rao',N'Mathematics',N'Academic',N'English',N'5th',N'Algebra, geometry, arithmetic.',4,4,1,1),
       (4,1,1,N'Higher Secondary Geometry Masterclass',N'S. Gupta',N'Mathematics',N'Academic',N'English',N'3rd',N'Theorems and geometric constructions.',4,4,1,1),
       (5,1,1,N'General Science Explorer: Physics & Chemistry',N'M. Iyer',N'Science',N'Academic',N'English',N'4th',N'Core physics and chemistry principles.',4,4,1,1),
       (6,1,1,N'Living Science: Biology & Ecology Guide',N'N. Reddy',N'Science',N'Academic',N'English',N'3rd',N'Plant and animal biology.',4,4,1,1),
@@ -4427,7 +4412,7 @@ BEGIN TRY
     SET IDENTITY_INSERT library_schema.library_book_borrow ON;
     INSERT INTO library_schema.library_book_borrow
       (borrow_id,school_id,branch_id,academic_year_id,student_id,class_id,section_id,book_id,book_copy_id,borrow_status,
-       borrowed_at,due_date,returned_at,issued_by,returned_to,is_active)
+       borrowed_at,due_date,returned_at,issued_by,returned_to,remarks,fine_amount,fine_status,updated_at,updated_by,is_active)
     -- Central branch borrows (students 1..40)
     SELECT
       st.student_id,
@@ -4439,7 +4424,8 @@ BEGIN TRY
       st.section_id,
       st.student_id,                              -- book_id 1..40 (Central)
       (st.student_id - 1) * 4 + 1,                -- Copy 1 of that book
-      CASE WHEN st.student_id % 3 = 0 THEN N'RETURNED'
+      CASE WHEN st.student_id = 38 THEN N'LOST'
+           WHEN st.student_id % 3 = 0 THEN N'RETURNED'
            WHEN st.student_id % 3 = 1 THEN N'ACTIVE'
            ELSE N'OVERDUE' END,
       DATEADD(DAY, -(st.student_id % 12 + 3), CAST('2026-08-31T10:00:00' AS DATETIME2)),
@@ -4447,6 +4433,19 @@ BEGIN TRY
       CASE WHEN st.student_id % 3 = 0 THEN DATEADD(DAY, -1, CAST('2026-08-31T10:00:00' AS DATETIME2)) ELSE NULL END,
       18,
       CASE WHEN st.student_id % 3 = 0 THEN 18 ELSE NULL END,
+      CASE WHEN st.student_id = 38 THEN N'Book reported lost by student; replacement fine added to OTHER fee'
+           WHEN st.student_id = 2  THEN N'Overdue fine paid at finance desk'
+           WHEN st.student_id % 3 = 2 THEN N'Overdue book return fine assessed'
+           ELSE NULL END,
+      CASE WHEN st.student_id = 38 THEN CAST(450.00 AS DECIMAL(12,2))
+           WHEN st.student_id = 2  THEN CAST(150.00 AS DECIMAL(12,2))
+           WHEN st.student_id % 3 = 2 THEN CAST(100.00 AS DECIMAL(12,2))
+           ELSE CAST(0.00 AS DECIMAL(12,2)) END,
+      CASE WHEN st.student_id = 2 THEN N'PAID'
+           WHEN st.student_id = 38 OR st.student_id % 3 = 2 THEN N'PENDING'
+           ELSE N'NONE' END,
+      CASE WHEN st.student_id = 38 OR st.student_id % 3 = 2 THEN CAST('2026-08-30T10:00:00' AS DATETIME2(0)) ELSE CAST('2026-08-31T10:00:00' AS DATETIME2(0)) END,
+      18,
       1
     FROM student_schema.student st
     WHERE st.student_id BETWEEN 1 AND 40
@@ -4470,6 +4469,11 @@ BEGIN TRY
       CASE WHEN st.student_id % 3 = 0 THEN DATEADD(DAY, -1, CAST('2026-08-31T10:00:00' AS DATETIME2)) ELSE NULL END,
       18,
       CASE WHEN st.student_id % 3 = 0 THEN 18 ELSE NULL END,
+      CASE WHEN st.student_id % 3 = 2 THEN N'Overdue book return fine assessed' ELSE NULL END,
+      CASE WHEN st.student_id % 3 = 2 THEN CAST(100.00 AS DECIMAL(12,2)) ELSE CAST(0.00 AS DECIMAL(12,2)) END,
+      CASE WHEN st.student_id % 3 = 2 THEN N'PENDING' ELSE N'NONE' END,
+      CASE WHEN st.student_id % 3 = 2 THEN CAST('2026-08-30T10:00:00' AS DATETIME2(0)) ELSE CAST('2026-08-31T10:00:00' AS DATETIME2(0)) END,
+      18,
       1
     FROM student_schema.student st
     WHERE st.student_id BETWEEN 201 AND 240;
@@ -4477,11 +4481,23 @@ BEGIN TRY
 
     /* Synchronize book copy statuses */
     UPDATE bc
-       SET copy_status = CASE WHEN EXISTS
-           (SELECT 1 FROM library_schema.library_book_borrow bb
-            WHERE bb.book_copy_id = bc.book_copy_id AND bb.is_active = 1
-              AND bb.borrow_status IN (N'ACTIVE', N'OVERDUE'))
-           THEN N'BORROWED' ELSE N'AVAILABLE' END
+       SET copy_status = CASE
+           WHEN EXISTS
+               (SELECT 1 FROM library_schema.library_book_borrow bb
+                WHERE bb.book_copy_id = bc.book_copy_id AND bb.is_active = 1
+                  AND bb.borrow_status = N'LOST')
+               THEN N'LOST'
+           WHEN EXISTS
+               (SELECT 1 FROM library_schema.library_book_borrow bb
+                WHERE bb.book_copy_id = bc.book_copy_id AND bb.is_active = 1
+                  AND bb.borrow_status = N'OVERDUE')
+               THEN N'OVERDUE'
+           WHEN EXISTS
+               (SELECT 1 FROM library_schema.library_book_borrow bb
+                WHERE bb.book_copy_id = bc.book_copy_id AND bb.is_active = 1
+                  AND bb.borrow_status = N'ACTIVE')
+               THEN N'BORROWED'
+           ELSE N'AVAILABLE' END
     FROM library_schema.library_book_copy bc;
 
     UPDATE b
@@ -4507,20 +4523,18 @@ BEGIN TRY
       (4,1,2,N'TG-02-AB-2002',N'North Campus Bus B',50,N'ACTIVE',N'NEEDS_SERVICE',1,1);
     SET IDENTITY_INSERT transport_schema.vehicle OFF;
 
-    SET IDENTITY_INSERT transport_schema.staff ON;
     INSERT INTO transport_schema.staff
-      (staff_id,school_id,branch_id,role_department_id,user_id,staff_name,staff_type,experience,mobile_number,license_number,
+      (management_staff_id,school_id,branch_id,role_department_id,user_id,staff_name,staff_type,experience,mobile_number,license_number,
        license_expiry_date,status,is_active,created_by)
     VALUES
-      (1,1,1,4,7,N'Ravi Kumar',N'DRIVER',12,N'919800000001',N'TS-DRV-1001','2028-12-31',N'ACTIVE',1,1),
-      (2,1,1,4,8,N'Suresh Naidu',N'DRIVER',9,N'919800000002',N'TS-DRV-1002','2028-12-31',N'ACTIVE',1,1),
-      (3,1,2,11,9,N'Vijay Reddy',N'DRIVER',14,N'919800000003',N'TS-DRV-2001','2028-12-31',N'ACTIVE',1,1),
-      (4,1,2,11,10,N'Prakash Rao',N'DRIVER',8,N'919800000004',N'TS-DRV-2002','2028-12-31',N'ACTIVE',1,1),
-      (5,1,1,4,11,N'Mohan Rao',N'ATTENDANT',5,N'919800000005',NULL,NULL,N'ACTIVE',1,1),
-      (6,1,1,4,12,N'Karthik Rao',N'ATTENDANT',4,N'919800000006',NULL,NULL,N'ACTIVE',1,1),
-      (7,1,2,11,13,N'Imran Ali',N'ATTENDANT',6,N'919800000007',NULL,NULL,N'ACTIVE',1,1),
-      (8,1,2,11,14,N'Anil Kumar',N'ATTENDANT',3,N'919800000008',NULL,NULL,N'ACTIVE',1,1);
-    SET IDENTITY_INSERT transport_schema.staff OFF;
+      (15,1,1,4,7,N'Ravi Kumar',N'DRIVER',12,N'919800000001',N'TS-DRV-1001','2028-12-31',N'ACTIVE',1,1),
+      (16,1,1,4,8,N'Suresh Naidu',N'DRIVER',9,N'919800000002',N'TS-DRV-1002','2028-12-31',N'ACTIVE',1,1),
+      (17,1,2,11,9,N'Vijay Reddy',N'DRIVER',14,N'919800000003',N'TS-DRV-2001','2028-12-31',N'ACTIVE',1,1),
+      (18,1,2,11,10,N'Prakash Rao',N'DRIVER',8,N'919800000004',N'TS-DRV-2002','2028-12-31',N'ACTIVE',1,1),
+      (19,1,1,4,11,N'Mohan Rao',N'ATTENDANT',5,N'919800000005',NULL,NULL,N'ACTIVE',1,1),
+      (20,1,1,4,12,N'Karthik Rao',N'ATTENDANT',4,N'919800000006',NULL,NULL,N'ACTIVE',1,1),
+      (21,1,2,11,13,N'Imran Ali',N'ATTENDANT',6,N'919800000007',NULL,NULL,N'ACTIVE',1,1),
+      (22,1,2,11,14,N'Anil Kumar',N'ATTENDANT',3,N'919800000008',NULL,NULL,N'ACTIVE',1,1);
 
     SET IDENTITY_INSERT transport_schema.vehicle_route ON;
     INSERT INTO transport_schema.vehicle_route
@@ -4582,14 +4596,14 @@ BEGIN TRY
        trip_date,trip_type,planned_start_time,actual_start_at,planned_destination_time,actual_destination_at,
        delay_minutes,status,is_active,created_by)
     VALUES
-      (1,1,1,1,1,1,N'DRIVER',@TimetableMonday,N'PICKUP','07:00',DATEADD(MINUTE, 3, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('07:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),'08:10',DATEADD(MINUTE, 13, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('08:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),3,N'COMPLETED',1,1),
-      (2,1,1,1,2,1,N'DRIVER',@TimetableMonday,N'DROP',  '15:00',DATEADD(MINUTE, 2, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('15:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),'15:55',DATEADD(MINUTE, 3, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('15:55' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),3,N'COMPLETED',1,1),
-      (3,1,1,2,3,2,N'DRIVER',@TimetableMonday,N'PICKUP','07:00',DATEADD(MINUTE, 1, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('07:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),'08:10',DATEADD(MINUTE, 12, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('08:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),2,N'COMPLETED',1,1),
-      (4,1,1,2,4,2,N'DRIVER',@TimetableMonday,N'DROP',  '15:00',DATEADD(MINUTE, 4, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('15:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),'15:55',DATEADD(MINUTE, 4, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('15:55' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),4,N'COMPLETED',1,1),
-      (5,1,2,3,5,3,N'DRIVER',@TimetableMonday,N'PICKUP','07:00',DATEADD(MINUTE, 2, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('07:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),'08:10',DATEADD(MINUTE, 11, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('08:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),1,N'COMPLETED',1,1),
-      (6,1,2,3,6,3,N'DRIVER',@TimetableMonday,N'DROP',  '15:00',DATEADD(MINUTE, 1, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('15:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),'15:55',DATEADD(MINUTE, 1, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('15:55' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),1,N'COMPLETED',1,1),
-      (7,1,2,4,7,4,N'DRIVER',@TimetableMonday,N'PICKUP','07:00',DATEADD(MINUTE, 5, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('07:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),'08:10',DATEADD(MINUTE, 14, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('08:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),4,N'COMPLETED',1,1),
-      (8,1,2,4,8,4,N'DRIVER',@TimetableMonday,N'DROP',  '15:00',DATEADD(MINUTE, 3, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('15:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),'15:55',DATEADD(MINUTE, 2, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('15:55' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),2,N'COMPLETED',1,1);
+      (1,1,1,1,1,15,N'DRIVER',@TimetableMonday,N'PICKUP','07:00',DATEADD(MINUTE, 3, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('07:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),'08:10',DATEADD(MINUTE, 13, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('08:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),3,N'COMPLETED',1,1),
+      (2,1,1,1,2,15,N'DRIVER',@TimetableMonday,N'DROP',  '15:00',DATEADD(MINUTE, 2, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('15:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),'15:55',DATEADD(MINUTE, 3, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('15:55' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),3,N'COMPLETED',1,1),
+      (3,1,1,2,3,16,N'DRIVER',@TimetableMonday,N'PICKUP','07:00',DATEADD(MINUTE, 1, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('07:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),'08:10',DATEADD(MINUTE, 12, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('08:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),2,N'COMPLETED',1,1),
+      (4,1,1,2,4,16,N'DRIVER',@TimetableMonday,N'DROP',  '15:00',DATEADD(MINUTE, 4, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('15:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),'15:55',DATEADD(MINUTE, 4, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('15:55' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),4,N'COMPLETED',1,1),
+      (5,1,2,3,5,17,N'DRIVER',@TimetableMonday,N'PICKUP','07:00',DATEADD(MINUTE, 2, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('07:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),'08:10',DATEADD(MINUTE, 11, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('08:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),1,N'COMPLETED',1,1),
+      (6,1,2,3,6,17,N'DRIVER',@TimetableMonday,N'DROP',  '15:00',DATEADD(MINUTE, 1, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('15:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),'15:55',DATEADD(MINUTE, 1, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('15:55' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),1,N'COMPLETED',1,1),
+      (7,1,2,4,7,18,N'DRIVER',@TimetableMonday,N'PICKUP','07:00',DATEADD(MINUTE, 5, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('07:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),'08:10',DATEADD(MINUTE, 14, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('08:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),4,N'COMPLETED',1,1),
+      (8,1,2,4,8,18,N'DRIVER',@TimetableMonday,N'DROP',  '15:00',DATEADD(MINUTE, 3, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('15:00' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),'15:55',DATEADD(MINUTE, 2, DATEADD(SECOND, DATEDIFF(SECOND, '00:00:00', CAST('15:55' AS TIME)), CAST(@TimetableMonday AS DATETIME2(0)))),2,N'COMPLETED',1,1);
     SET IDENTITY_INSERT transport_schema.trip OFF;
 
     SET IDENTITY_INSERT transport_schema.trip_stop ON;
@@ -4938,13 +4952,13 @@ BEGIN TRY
             -- Scholarship: 5,000 for every 10th student
             CASE WHEN st.student_id % 10 = 0 THEN CAST(5000.00 AS DECIMAL(12,2)) ELSE CAST(0.00 AS DECIMAL(12,2)) END AS schol_amt,
 
-            -- Other Fee: 3,000 applicable to every student
-            CAST(3000.00 AS DECIMAL(12,2)) AS oth_amt,
-            CASE
+            -- Other Fee: 3,000 base + assessed OVERDUE/LOST library fines
+            CAST(3000.00 AS DECIMAL(12,2)) + ISNULL(lf.assessed_fine_total, CAST(0.00 AS DECIMAL(12,2))) AS oth_amt,
+            (CASE
                 WHEN st.student_id % 4 IN (1, 2) THEN CAST(3000.00 AS DECIMAL(12,2))
                 WHEN st.student_id % 4 = 3 THEN CAST(1500.00 AS DECIMAL(12,2))
                 ELSE CAST(0.00 AS DECIMAL(12,2))
-            END AS oth_paid,
+            END) + ISNULL(lf.paid_fine_total, CAST(0.00 AS DECIMAL(12,2))) AS oth_paid,
 
             -- Term 1 Tuition
             fs.term1_amount AS t1_tui_amt,
@@ -4987,6 +5001,16 @@ BEGIN TRY
         JOIN finance_schema.fee_structure_term fs
           ON fs.class_id = st.class_id
          AND fs.branch_id = st.branch_id
+        OUTER APPLY (
+            SELECT
+                SUM(CASE WHEN bb.fine_status IN (N'PENDING', N'PAID') THEN bb.fine_amount ELSE CAST(0.00 AS DECIMAL(12,2)) END) AS assessed_fine_total,
+                SUM(CASE WHEN bb.fine_status = N'PAID' THEN bb.fine_amount ELSE CAST(0.00 AS DECIMAL(12,2)) END) AS paid_fine_total
+            FROM library_schema.library_book_borrow bb
+            WHERE bb.school_id = st.school_id
+              AND bb.branch_id = st.branch_id
+              AND bb.academic_year_id = st.academic_year_id
+              AND bb.student_id = st.student_id
+        ) lf
         WHERE st.student_status = N'ACTIVE'
     )
     INSERT INTO finance_schema.student_fee_record
@@ -5055,21 +5079,23 @@ BEGIN TRY
             N'ONLINE' AS payment_method, N'RAZORPAY' AS payment_gateway,
             CONCAT(N'pay_rzp_t1_', RIGHT(CONCAT(N'0000', CAST(f.student_id AS NVARCHAR(4))), 4)) AS gateway_transaction_id,
             CONCAT(N'UTR-42890', RIGHT(CONCAT(N'000000', CAST(f.student_id * 1111 AS NVARCHAR(20))), 6)) AS transaction_reference,
-            '2026-05-10T10:30:00' AS paid_at
+            '2026-05-10T10:30:00' AS paid_at,
+            CAST(NULL AS BIGINT) AS borrow_id,
+            N'Verified fee collection transaction' AS pay_remarks
         FROM finance_schema.student_fee_record f WHERE f.term1_tuition_paid > 0
         UNION ALL
         SELECT f.student_fee_record_id, 1, f.branch_id, 1, f.student_id, f.class_id, f.section_id,
             N'HOSTEL', 1, f.term1_residency_paid,
             N'BANK_TRANSFER', NULL, NULL,
             CONCAT(N'NEFT-HDFC-', RIGHT(CONCAT(N'000000', CAST(f.student_id * 2222 AS NVARCHAR(20))), 6)),
-            '2026-05-11T11:15:00'
+            '2026-05-11T11:15:00', NULL, N'Verified fee collection transaction'
         FROM finance_schema.student_fee_record f WHERE f.residency_type = N'HOSTELLER' AND f.term1_residency_paid > 0
         UNION ALL
         SELECT f.student_fee_record_id, 1, f.branch_id, 1, f.student_id, f.class_id, f.section_id,
             N'TRANSPORT', 1, f.term1_residency_paid,
             N'UPI', NULL, NULL,
             CONCAT(N'UTR-42891', RIGHT(CONCAT(N'000000', CAST(f.student_id * 3333 AS NVARCHAR(20))), 6)),
-            '2026-05-12T09:00:00'
+            '2026-05-12T09:00:00', NULL, N'Verified fee collection transaction'
         FROM finance_schema.student_fee_record f WHERE f.residency_type = N'DAY_SCHOLAR' AND f.term1_residency_paid > 0
         UNION ALL
         SELECT f.student_fee_record_id, 1, f.branch_id, 1, f.student_id, f.class_id, f.section_id,
@@ -5077,21 +5103,21 @@ BEGIN TRY
             N'CARD', N'HDFC_PG',
             CONCAT(N'pg_hdfc_t2_', RIGHT(CONCAT(N'0000', CAST(f.student_id AS NVARCHAR(4))), 4)),
             CONCAT(N'AUTH-CODE-', RIGHT(CONCAT(N'000000', CAST(f.student_id * 4444 AS NVARCHAR(20))), 6)),
-            '2026-09-15T14:20:00'
+            '2026-09-15T14:20:00', NULL, N'Verified fee collection transaction'
         FROM finance_schema.student_fee_record f WHERE f.term2_tuition_paid > 0
         UNION ALL
         SELECT f.student_fee_record_id, 1, f.branch_id, 1, f.student_id, f.class_id, f.section_id,
             N'HOSTEL', 2, f.term2_residency_paid,
             N'BANK_TRANSFER', NULL, NULL,
             CONCAT(N'RTGS-SBI-', RIGHT(CONCAT(N'000000', CAST(f.student_id * 5555 AS NVARCHAR(20))), 6)),
-            '2026-09-16T15:00:00'
+            '2026-09-16T15:00:00', NULL, N'Verified fee collection transaction'
         FROM finance_schema.student_fee_record f WHERE f.residency_type = N'HOSTELLER' AND f.term2_residency_paid > 0
         UNION ALL
         SELECT f.student_fee_record_id, 1, f.branch_id, 1, f.student_id, f.class_id, f.section_id,
             N'TRANSPORT', 2, f.term2_residency_paid,
             N'UPI', NULL, NULL,
             CONCAT(N'UTR-42892', RIGHT(CONCAT(N'000000', CAST(f.student_id * 6666 AS NVARCHAR(20))), 6)),
-            '2026-09-17T12:10:00'
+            '2026-09-17T12:10:00', NULL, N'Verified fee collection transaction'
         FROM finance_schema.student_fee_record f WHERE f.residency_type = N'DAY_SCHOLAR' AND f.term2_residency_paid > 0
         UNION ALL
         SELECT f.student_fee_record_id, 1, f.branch_id, 1, f.student_id, f.class_id, f.section_id,
@@ -5099,45 +5125,66 @@ BEGIN TRY
             N'ONLINE', N'RAZORPAY',
             CONCAT(N'pay_rzp_t3_', RIGHT(CONCAT(N'0000', CAST(f.student_id AS NVARCHAR(4))), 4)),
             CONCAT(N'REF-TXN-T3-', CAST(f.student_id AS NVARCHAR(4))),
-            '2027-01-10T16:00:00'
+            '2027-01-10T16:00:00', NULL, N'Verified fee collection transaction'
         FROM finance_schema.student_fee_record f WHERE f.term3_tuition_paid > 0
         UNION ALL
         SELECT f.student_fee_record_id, 1, f.branch_id, 1, f.student_id, f.class_id, f.section_id,
             N'HOSTEL', 3, f.term3_residency_paid,
             N'BANK_TRANSFER', NULL, NULL,
             CONCAT(N'NEFT-ICICI-', RIGHT(CONCAT(N'000000', CAST(f.student_id * 7777 AS NVARCHAR(20))), 6)),
-            '2027-01-11T16:30:00'
+            '2027-01-11T16:30:00', NULL, N'Verified fee collection transaction'
         FROM finance_schema.student_fee_record f WHERE f.residency_type = N'HOSTELLER' AND f.term3_residency_paid > 0
         UNION ALL
         SELECT f.student_fee_record_id, 1, f.branch_id, 1, f.student_id, f.class_id, f.section_id,
             N'TRANSPORT', 3, f.term3_residency_paid,
             N'UPI', NULL, NULL,
             CONCAT(N'UTR-42893', RIGHT(CONCAT(N'000000', CAST(f.student_id * 8888 AS NVARCHAR(20))), 6)),
-            '2027-01-12T17:00:00'
+            '2027-01-12T17:00:00', NULL, N'Verified fee collection transaction'
         FROM finance_schema.student_fee_record f WHERE f.residency_type = N'DAY_SCHOLAR' AND f.term3_residency_paid > 0
         UNION ALL
         SELECT f.student_fee_record_id, 1, f.branch_id, 1, f.student_id, f.class_id, f.section_id,
-            N'OTHER', NULL, f.other_fee_paid,
+            N'OTHER', NULL, f.other_fee_paid - ISNULL(lf.paid_fine_total, CAST(0.00 AS DECIMAL(12,2))),
             N'CHEQUE', NULL, NULL,
             CONCAT(N'CHQ-', RIGHT(CONCAT(N'000000', CAST(700000 + f.student_id AS NVARCHAR(20))), 6)),
-            '2026-06-01T10:00:00'
-        FROM finance_schema.student_fee_record f WHERE f.other_fee_paid > 0
+            '2026-06-01T10:00:00', NULL, N'Verified fee collection transaction'
+        FROM finance_schema.student_fee_record f
+        OUTER APPLY (
+            SELECT SUM(CASE WHEN bb.fine_status = N'PAID' THEN bb.fine_amount ELSE CAST(0.00 AS DECIMAL(12,2)) END) AS paid_fine_total
+            FROM library_schema.library_book_borrow bb
+            WHERE bb.school_id = f.school_id AND bb.branch_id = f.branch_id
+              AND bb.academic_year_id = f.academic_year_id AND bb.student_id = f.student_id
+        ) lf
+        WHERE (f.other_fee_paid - ISNULL(lf.paid_fine_total, CAST(0.00 AS DECIMAL(12,2)))) > 0
+        UNION ALL
+        SELECT f.student_fee_record_id, 1, f.branch_id, 1, f.student_id, f.class_id, f.section_id,
+            N'OTHER', NULL, bb.fine_amount,
+            N'UPI', NULL, NULL,
+            CONCAT(N'UTR-42899', RIGHT(CONCAT(N'000000', CAST(bb.borrow_id * 9999 AS NVARCHAR(20))), 6)),
+            '2026-08-30T11:30:00', bb.borrow_id,
+            CONCAT(N'Library fine settlement for borrow #', CAST(bb.borrow_id AS NVARCHAR(20)), N': ', COALESCE(bb.remarks, N''))
+        FROM finance_schema.student_fee_record f
+        INNER JOIN library_schema.library_book_borrow bb
+            ON bb.school_id = f.school_id
+           AND bb.branch_id = f.branch_id
+           AND bb.academic_year_id = f.academic_year_id
+           AND bb.student_id = f.student_id
+        WHERE bb.fine_status = N'PAID' AND bb.fine_amount > 0.00
     )
     INSERT INTO finance_schema.fee_payment_transaction
     (
         fee_payment_transaction_id, student_fee_record_id, school_id, branch_id, academic_year_id, student_id, class_id, section_id,
         fee_type, term_number, transaction_type, amount,
         receipt_number, payment_method, payment_gateway, gateway_transaction_id, transaction_reference,
-        parent_transaction_id, remarks, paid_at, created_by
+        parent_transaction_id, borrow_id, remarks, paid_at, created_by
     )
     SELECT
-        ROW_NUMBER() OVER (ORDER BY p.student_id, p.term_number, p.fee_type),
+        ROW_NUMBER() OVER (ORDER BY p.student_id, ISNULL(p.term_number, 99), p.fee_type, ISNULL(p.borrow_id, 0)),
         p.student_fee_record_id, 1, p.branch_id, 1, p.student_id, p.class_id, p.section_id,
         p.fee_type, p.term_number, N'PAYMENT', p.amount,
-        CONCAT(N'FEE-2026-', RIGHT(CONCAT(N'000000', CAST(ROW_NUMBER() OVER (ORDER BY p.student_id, p.term_number, p.fee_type) AS NVARCHAR(20))), 6)),
+        CONCAT(N'FEE-2026-', RIGHT(CONCAT(N'000000', CAST(ROW_NUMBER() OVER (ORDER BY p.student_id, ISNULL(p.term_number, 99), p.fee_type, ISNULL(p.borrow_id, 0)) AS NVARCHAR(20))), 6)),
         p.payment_method, p.payment_gateway, p.gateway_transaction_id, p.transaction_reference,
-        NULL,
-        N'Verified fee collection transaction',
+        NULL, p.borrow_id,
+        p.pay_remarks,
         p.paid_at,
         15 -- Chief Financial Officer
     FROM AllPayments p;
@@ -5565,10 +5612,15 @@ BEGIN TRY
     ) THROW 51000, 'Management staff email address does not match user account email.', 1;
 
     IF EXISTS (
-      SELECT 1 FROM management_schema.management_staff ms
-      JOIN transport_schema.staff ts ON ts.user_id = ms.user_id
-      WHERE ms.user_id IS NOT NULL
-    ) THROW 51000, 'User ID overlap detected between management_staff and transport_schema.staff.', 1;
+      SELECT 1 FROM transport_schema.staff ts
+      LEFT JOIN management_schema.management_staff ms ON ms.management_staff_id = ts.management_staff_id
+      WHERE ms.management_staff_id IS NULL
+         OR ms.role_name <> N'TRANSPORT_STAFF'
+         OR ISNULL(ms.user_id, -1) <> ISNULL(ts.user_id, -1)
+         OR ms.school_id <> ts.school_id
+         OR ISNULL(ms.branch_id, -1) <> ts.branch_id
+         OR ms.role_department_id <> ts.role_department_id
+    ) THROW 51000, 'transport_schema.staff must map 1:1 to management_schema.management_staff (TRANSPORT_STAFF) on management_staff_id, user_id, school_id, branch_id, and role_department_id.', 1;
 
     IF EXISTS (
       SELECT 1 FROM transport_schema.staff ts

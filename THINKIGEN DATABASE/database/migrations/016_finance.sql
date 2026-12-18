@@ -727,6 +727,7 @@ BEGIN
         gateway_transaction_id     NVARCHAR(100) NULL,
         transaction_reference      NVARCHAR(100) NULL,
         parent_transaction_id      BIGINT NULL,
+        borrow_id                  BIGINT NULL,
         remarks                    NVARCHAR(500) NULL,
         paid_at                    DATETIME2(0) NOT NULL CONSTRAINT DF_fee_payment_transaction_paid_at DEFAULT (SYSUTCDATETIME()),
         created_at                 DATETIME2(0) NOT NULL CONSTRAINT DF_fee_payment_transaction_created_at DEFAULT (SYSUTCDATETIME()),
@@ -758,6 +759,11 @@ BEGIN
         CONSTRAINT CK_fee_payment_transaction_refund_parent CHECK (
             (transaction_type = N'REFUND' AND parent_transaction_id IS NOT NULL)
             OR (transaction_type = N'PAYMENT' AND parent_transaction_id IS NULL)
+        ),
+
+        /* Library Borrow Link: borrow_id is only allowed when fee_type = OTHER */
+        CONSTRAINT CK_fee_payment_transaction_library_borrow CHECK (
+            borrow_id IS NULL OR fee_type = N'OTHER'
         ),
 
         /* Parent Transaction Self-Reference */
@@ -928,5 +934,424 @@ BEGIN
     CREATE NONCLUSTERED INDEX IX_fee_payment_transaction_parent
         ON finance_schema.fee_payment_transaction (parent_transaction_id)
         WHERE parent_transaction_id IS NOT NULL;
+END;
+GO
+
+/* Library Borrow FK & Lookup Index on fee_payment_transaction */
+IF OBJECT_ID(N'finance_schema.fee_payment_transaction', N'U') IS NOT NULL
+   AND COL_LENGTH(N'finance_schema.fee_payment_transaction', N'borrow_id') IS NOT NULL
+   AND OBJECT_ID(N'library_schema.library_book_borrow', N'U') IS NOT NULL
+   AND NOT EXISTS (
+       SELECT 1 FROM sys.foreign_keys
+       WHERE name = N'FK_fee_payment_transaction_library_borrow'
+         AND parent_object_id = OBJECT_ID(N'finance_schema.fee_payment_transaction')
+   )
+BEGIN
+    ALTER TABLE finance_schema.fee_payment_transaction
+        ADD CONSTRAINT FK_fee_payment_transaction_library_borrow
+        FOREIGN KEY (borrow_id) REFERENCES library_schema.library_book_borrow (borrow_id);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_fee_payment_transaction_borrow_id'
+      AND object_id = OBJECT_ID(N'finance_schema.fee_payment_transaction')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_fee_payment_transaction_borrow_id
+        ON finance_schema.fee_payment_transaction (borrow_id, status)
+        WHERE borrow_id IS NOT NULL;
+END;
+GO
+
+/* -------------------------------------------------------------------------- */
+/* 7. TRANSACTIONAL LIBRARY FINE <-> STUDENT OTHER FEE SYNC PROCEDURES        */
+/* -------------------------------------------------------------------------- */
+
+CREATE OR ALTER PROCEDURE library_schema.usp_assess_library_borrow_fine
+    @borrow_id      BIGINT,
+    @borrow_status  NVARCHAR(20),
+    @fine_amount    DECIMAL(12,2),
+    @remarks        NVARCHAR(500) = NULL,
+    @updated_by     BIGINT,
+    @waive_fine     BIT = 0,
+    @returned_to    BIGINT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF @borrow_status NOT IN (N'OVERDUE', N'LOST', N'RETURNED')
+        THROW 51001, N'Fines may only be assessed or updated for OVERDUE, LOST, or RETURNED borrows.', 1;
+
+    IF @fine_amount < 0.00
+        THROW 51002, N'fine_amount must be greater than or equal to 0.00.', 1;
+
+    BEGIN TRANSACTION;
+
+    DECLARE
+        @school_id          BIGINT,
+        @branch_id          BIGINT,
+        @academic_year_id   BIGINT,
+        @student_id         BIGINT,
+        @book_id            BIGINT,
+        @book_copy_id       BIGINT,
+        @cur_borrow_status  NVARCHAR(20),
+        @cur_fine_amount    DECIMAL(12,2),
+        @cur_fine_status    NVARCHAR(20);
+
+    SELECT
+        @school_id         = bb.school_id,
+        @branch_id         = bb.branch_id,
+        @academic_year_id  = bb.academic_year_id,
+        @student_id        = bb.student_id,
+        @book_id           = bb.book_id,
+        @book_copy_id      = bb.book_copy_id,
+        @cur_borrow_status = bb.borrow_status,
+        @cur_fine_amount   = bb.fine_amount,
+        @cur_fine_status   = bb.fine_status
+    FROM library_schema.library_book_borrow AS bb WITH (UPDLOCK, HOLDLOCK)
+    WHERE bb.borrow_id = @borrow_id;
+
+    IF @school_id IS NULL
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51003, N'library_book_borrow record not found.', 1;
+    END;
+
+    IF @cur_fine_status = N'PAID' AND (@fine_amount <> @cur_fine_amount OR @waive_fine = 1)
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51004, N'Cannot modify or waive an already PAID library fine.', 1;
+    END;
+
+    DECLARE @old_charge DECIMAL(12,2) = CASE
+        WHEN @cur_fine_status IN (N'PENDING', N'PAID') THEN @cur_fine_amount
+        ELSE CAST(0.00 AS DECIMAL(12,2))
+    END;
+
+    DECLARE @target_fine_amount DECIMAL(12,2);
+    DECLARE @target_fine_status NVARCHAR(20);
+    DECLARE @new_charge DECIMAL(12,2);
+
+    IF @waive_fine = 1
+    BEGIN
+        SET @target_fine_amount = CASE WHEN @fine_amount > 0.00 THEN @fine_amount ELSE @cur_fine_amount END;
+        IF @target_fine_amount <= 0.00
+        BEGIN
+            ROLLBACK TRANSACTION;
+            THROW 51005, N'Cannot waive a zero library fine.', 1;
+        END;
+        SET @target_fine_status = N'WAIVED';
+        SET @new_charge = CAST(0.00 AS DECIMAL(12,2));
+    END
+    ELSE IF @fine_amount = 0.00
+    BEGIN
+        SET @target_fine_amount = CAST(0.00 AS DECIMAL(12,2));
+        SET @target_fine_status = N'NONE';
+        SET @new_charge = CAST(0.00 AS DECIMAL(12,2));
+    END
+    ELSE
+    BEGIN
+        SET @target_fine_amount = @fine_amount;
+        SET @target_fine_status = CASE WHEN @cur_fine_status = N'PAID' THEN N'PAID' ELSE N'PENDING' END;
+        SET @new_charge = @fine_amount;
+    END;
+
+    DECLARE @charge_delta DECIMAL(12,2) = @new_charge - @old_charge;
+
+    UPDATE library_schema.library_book_borrow
+    SET
+        borrow_status    = @borrow_status,
+        returned_at      = CASE WHEN @borrow_status = N'RETURNED' THEN COALESCE(returned_at, SYSUTCDATETIME()) ELSE NULL END,
+        returned_to      = CASE WHEN @borrow_status = N'RETURNED' THEN COALESCE(returned_to, @returned_to, @updated_by) ELSE NULL END,
+        fine_amount      = @target_fine_amount,
+        fine_status      = @target_fine_status,
+        remarks          = COALESCE(@remarks, remarks),
+        updated_at       = SYSUTCDATETIME(),
+        updated_by       = @updated_by
+    WHERE borrow_id = @borrow_id;
+
+    -- Keep physical copy status & book inventory synced
+    DECLARE @old_copy_status NVARCHAR(20);
+    DECLARE @new_copy_status NVARCHAR(20) = CASE
+        WHEN @borrow_status = N'OVERDUE'  THEN N'OVERDUE'
+        WHEN @borrow_status = N'LOST'     THEN N'LOST'
+        ELSE N'AVAILABLE'
+    END;
+
+    SELECT @old_copy_status = bc.copy_status
+    FROM library_schema.library_book_copy AS bc WITH (UPDLOCK, HOLDLOCK)
+    WHERE bc.book_copy_id = @book_copy_id;
+
+    IF @old_copy_status IS NOT NULL AND @old_copy_status <> @new_copy_status
+    BEGIN
+        UPDATE library_schema.library_book_copy
+        SET
+            copy_status = @new_copy_status,
+            updated_at  = SYSUTCDATETIME(),
+            updated_by  = @updated_by
+        WHERE book_copy_id = @book_copy_id;
+
+        UPDATE b
+        SET
+            b.available_copies = ISNULL((
+                SELECT COUNT(*)
+                FROM library_schema.library_book_copy AS c
+                WHERE c.book_id = b.book_id
+                  AND c.is_active = 1
+                  AND c.copy_status = N'AVAILABLE'
+            ), 0),
+            b.updated_at = SYSUTCDATETIME(),
+            b.updated_by = @updated_by
+        FROM library_schema.library_book AS b
+        WHERE b.book_id = @book_id;
+    END;
+
+    IF @charge_delta <> 0.00
+    BEGIN
+        DECLARE
+            @student_fee_record_id BIGINT,
+            @other_fee_amount      DECIMAL(12,2),
+            @other_fee_paid        DECIMAL(12,2),
+            @term1_total_amount    DECIMAL(12,2),
+            @term2_total_amount    DECIMAL(12,2),
+            @term3_total_amount    DECIMAL(12,2),
+            @scholarship_amount    DECIMAL(12,2),
+            @total_paid_amount     DECIMAL(12,2);
+
+        SELECT
+            @student_fee_record_id = sfr.student_fee_record_id,
+            @other_fee_amount      = sfr.other_fee_amount,
+            @other_fee_paid        = sfr.other_fee_paid,
+            @term1_total_amount    = sfr.term1_total_amount,
+            @term2_total_amount    = sfr.term2_total_amount,
+            @term3_total_amount    = sfr.term3_total_amount,
+            @scholarship_amount    = sfr.scholarship_amount,
+            @total_paid_amount     = sfr.total_paid_amount
+        FROM finance_schema.student_fee_record AS sfr WITH (UPDLOCK, HOLDLOCK)
+        WHERE sfr.school_id = @school_id
+          AND sfr.branch_id = @branch_id
+          AND sfr.academic_year_id = @academic_year_id
+          AND sfr.student_id = @student_id;
+
+        IF @student_fee_record_id IS NULL
+        BEGIN
+            ROLLBACK TRANSACTION;
+            THROW 51006, N'No finance_schema.student_fee_record exists for the student in this school, branch, and academic year.', 1;
+        END;
+
+        DECLARE @new_other_amount DECIMAL(12,2) = @other_fee_amount + @charge_delta;
+        IF @new_other_amount < @other_fee_paid
+        BEGIN
+            ROLLBACK TRANSACTION;
+            THROW 51007, N'Cannot reduce OTHER fee below already paid amount.', 1;
+        END;
+
+        DECLARE @new_other_balance DECIMAL(12,2) = @new_other_amount - @other_fee_paid;
+        DECLARE @new_other_status NVARCHAR(20) = CASE
+            WHEN @new_other_amount = 0.00 AND @other_fee_paid = 0.00 THEN N'NOT_APPLICABLE'
+            WHEN @other_fee_paid = 0.00 THEN N'PENDING'
+            WHEN @other_fee_paid < @new_other_amount THEN N'PARTIAL'
+            ELSE N'PAID'
+        END;
+
+        DECLARE @new_total_fee DECIMAL(12,2) = (@term1_total_amount + @term2_total_amount + @term3_total_amount + @new_other_amount) - @scholarship_amount;
+        DECLARE @new_total_balance DECIMAL(12,2) = @new_total_fee - @total_paid_amount;
+        DECLARE @new_overall_status NVARCHAR(20) = CASE
+            WHEN @new_total_fee = 0.00 AND @total_paid_amount = 0.00 THEN N'PAID'
+            WHEN @total_paid_amount = 0.00 THEN N'PENDING'
+            WHEN @total_paid_amount >= @new_total_fee THEN N'PAID'
+            ELSE N'PARTIAL'
+        END;
+
+        UPDATE finance_schema.student_fee_record
+        SET
+            other_fee_amount     = @new_other_amount,
+            other_fee_balance    = @new_other_balance,
+            other_fee_status     = @new_other_status,
+            total_fee_amount     = @new_total_fee,
+            total_balance_amount = @new_total_balance,
+            overall_status       = @new_overall_status,
+            updated_at           = SYSUTCDATETIME(),
+            updated_by           = @updated_by
+        WHERE student_fee_record_id = @student_fee_record_id;
+    END;
+
+    COMMIT TRANSACTION;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE finance_schema.usp_pay_student_library_fine
+    @borrow_id                        BIGINT,
+    @payment_method                   NVARCHAR(20),
+    @collected_by                     BIGINT,
+    @amount                           DECIMAL(12,2) = NULL,
+    @payment_gateway                  NVARCHAR(50) = NULL,
+    @gateway_transaction_id           NVARCHAR(100) = NULL,
+    @transaction_reference            NVARCHAR(100) = NULL,
+    @receipt_number                   NVARCHAR(20) = NULL,
+    @remarks                          NVARCHAR(500) = NULL,
+    @new_fee_payment_transaction_id   BIGINT = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF @payment_method NOT IN (N'CASH', N'CARD', N'UPI', N'BANK_TRANSFER', N'CHEQUE', N'ONLINE')
+        THROW 51010, N'Invalid payment_method.', 1;
+
+    BEGIN TRANSACTION;
+
+    DECLARE
+        @school_id        BIGINT,
+        @branch_id        BIGINT,
+        @academic_year_id BIGINT,
+        @student_id       BIGINT,
+        @borrow_status    NVARCHAR(20),
+        @fine_amount      DECIMAL(12,2),
+        @fine_status      NVARCHAR(20);
+
+    SELECT
+        @school_id        = bb.school_id,
+        @branch_id        = bb.branch_id,
+        @academic_year_id = bb.academic_year_id,
+        @student_id       = bb.student_id,
+        @borrow_status    = bb.borrow_status,
+        @fine_amount      = bb.fine_amount,
+        @fine_status      = bb.fine_status
+    FROM library_schema.library_book_borrow AS bb WITH (UPDLOCK, HOLDLOCK)
+    WHERE bb.borrow_id = @borrow_id;
+
+    IF @school_id IS NULL
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51011, N'library_book_borrow record not found.', 1;
+    END;
+
+    IF @fine_status <> N'PENDING' OR @fine_amount <= 0.00
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51012, N'Only library borrows with a positive PENDING fine can be settled.', 1;
+    END;
+
+    DECLARE @pay_amount DECIMAL(12,2) = COALESCE(@amount, @fine_amount);
+    IF @pay_amount <> @fine_amount
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51013, N'Payment amount must match the assessed fine_amount to settle this fine.', 1;
+    END;
+
+    DECLARE
+        @student_fee_record_id BIGINT,
+        @class_id              BIGINT,
+        @section_id            BIGINT,
+        @other_fee_amount      DECIMAL(12,2),
+        @other_fee_paid        DECIMAL(12,2),
+        @other_fee_balance     DECIMAL(12,2),
+        @total_fee_amount      DECIMAL(12,2),
+        @total_paid_amount     DECIMAL(12,2);
+
+    SELECT
+        @student_fee_record_id = sfr.student_fee_record_id,
+        @class_id              = sfr.class_id,
+        @section_id            = sfr.section_id,
+        @other_fee_amount      = sfr.other_fee_amount,
+        @other_fee_paid        = sfr.other_fee_paid,
+        @other_fee_balance     = sfr.other_fee_balance,
+        @total_fee_amount      = sfr.total_fee_amount,
+        @total_paid_amount     = sfr.total_paid_amount
+    FROM finance_schema.student_fee_record AS sfr WITH (UPDLOCK, HOLDLOCK)
+    WHERE sfr.school_id = @school_id
+      AND sfr.branch_id = @branch_id
+      AND sfr.academic_year_id = @academic_year_id
+      AND sfr.student_id = @student_id;
+
+    IF @student_fee_record_id IS NULL
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51014, N'Matching finance_schema.student_fee_record not found.', 1;
+    END;
+
+    IF @other_fee_balance < @pay_amount
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51015, N'student_fee_record.other_fee_balance is smaller than the library fine amount.', 1;
+    END;
+
+    IF @receipt_number IS NULL
+    BEGIN
+        DECLARE @year_str NCHAR(4) = CAST(YEAR(SYSUTCDATETIME()) AS NCHAR(4));
+        DECLARE @next_seq INT;
+
+        SELECT @next_seq = ISNULL(MAX(TRY_CAST(RIGHT(fpt.receipt_number, 6) AS INT)), 0) + 1
+        FROM finance_schema.fee_payment_transaction AS fpt WITH (UPDLOCK, HOLDLOCK)
+        WHERE fpt.receipt_number LIKE CONCAT(N'FEE-', @year_str, N'-%');
+
+        SET @receipt_number = CONCAT(N'FEE-', @year_str, N'-', RIGHT(CONCAT(N'000000', CAST(@next_seq AS NVARCHAR(10))), 6));
+    END;
+
+    DECLARE @final_remarks NVARCHAR(500) = COALESCE(
+        @remarks,
+        CONCAT(N'Library fine payment for borrow #', CAST(@borrow_id AS NVARCHAR(20)), N' (', @borrow_status, N')')
+    );
+
+    INSERT INTO finance_schema.fee_payment_transaction
+    (
+        student_fee_record_id, school_id, branch_id, academic_year_id,
+        student_id, class_id, section_id,
+        fee_type, term_number, transaction_type, status,
+        amount, receipt_number, payment_method,
+        payment_gateway, gateway_transaction_id, transaction_reference,
+        parent_transaction_id, borrow_id, remarks, paid_at, created_by
+    )
+    VALUES
+    (
+        @student_fee_record_id, @school_id, @branch_id, @academic_year_id,
+        @student_id, @class_id, @section_id,
+        N'OTHER', NULL, N'PAYMENT', N'SUCCESS',
+        @pay_amount, @receipt_number, @payment_method,
+        @payment_gateway, @gateway_transaction_id, @transaction_reference,
+        NULL, @borrow_id, @final_remarks, SYSUTCDATETIME(), @collected_by
+    );
+
+    SET @new_fee_payment_transaction_id = SCOPE_IDENTITY();
+
+    DECLARE @new_other_paid DECIMAL(12,2) = @other_fee_paid + @pay_amount;
+    DECLARE @new_other_balance DECIMAL(12,2) = @other_fee_amount - @new_other_paid;
+    DECLARE @new_other_status NVARCHAR(20) = CASE
+        WHEN @new_other_paid < @other_fee_amount THEN N'PARTIAL'
+        ELSE N'PAID'
+    END;
+
+    DECLARE @new_total_paid DECIMAL(12,2) = @total_paid_amount + @pay_amount;
+    DECLARE @new_total_balance DECIMAL(12,2) = @total_fee_amount - @new_total_paid;
+    DECLARE @new_overall_status NVARCHAR(20) = CASE
+        WHEN @new_total_paid >= @total_fee_amount THEN N'PAID'
+        ELSE N'PARTIAL'
+    END;
+
+    UPDATE finance_schema.student_fee_record
+    SET
+        other_fee_paid       = @new_other_paid,
+        other_fee_balance    = @new_other_balance,
+        other_fee_status     = @new_other_status,
+        total_paid_amount    = @new_total_paid,
+        total_balance_amount = @new_total_balance,
+        overall_status       = @new_overall_status,
+        updated_at           = SYSUTCDATETIME(),
+        updated_by           = @collected_by
+    WHERE student_fee_record_id = @student_fee_record_id;
+
+    UPDATE library_schema.library_book_borrow
+    SET
+        fine_status  = N'PAID',
+        remarks      = COALESCE(@remarks, remarks),
+        updated_at   = SYSUTCDATETIME(),
+        updated_by   = @collected_by
+    WHERE borrow_id = @borrow_id;
+
+    COMMIT TRANSACTION;
 END;
 GO

@@ -6,9 +6,11 @@ Maps to SQL Server table: library_schema.library_book and related entities.
 from __future__ import annotations
 
 import re
-from datetime import datetime
-from typing import Optional
-from pydantic import BaseModel, Field, ConfigDict, field_validator
+from datetime import date, datetime
+from decimal import Decimal
+from enum import Enum
+from typing import Literal, Optional
+from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 
 
 class LibraryBookBase(BaseModel):
@@ -131,3 +133,126 @@ class LibraryCatalogSearchItem(BaseModel):
     total_copies: int
     available_copies: int
     is_in_stock: bool
+
+
+class BorrowStatusEnum(str, Enum):
+    ACTIVE = "ACTIVE"
+    OVERDUE = "OVERDUE"
+    RETURNED = "RETURNED"
+    LOST = "LOST"
+
+
+class FineStatusEnum(str, Enum):
+    NONE = "NONE"
+    PENDING = "PENDING"
+    PAID = "PAID"
+    WAIVED = "WAIVED"
+
+
+class FinePaymentMethodEnum(str, Enum):
+    CASH = "CASH"
+    CARD = "CARD"
+    UPI = "UPI"
+    BANK_TRANSFER = "BANK_TRANSFER"
+    CHEQUE = "CHEQUE"
+    ONLINE = "ONLINE"
+
+
+def _strip_optional(v: Optional[str]) -> Optional[str]:
+    if v is None:
+        return None
+    s = v.strip()
+    return s if s else None
+
+
+class LibraryBorrowAssessFineRequest(BaseModel):
+    """Payload to assess, update, or waive an OVERDUE/LOST library borrow fine."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    borrow_status: Literal["OVERDUE", "LOST", "RETURNED"] = Field(
+        ..., description="Target borrow status allowing fine assessment (OVERDUE, LOST, or RETURNED)"
+    )
+    fine_amount: Decimal = Field(
+        ..., ge=Decimal("0.00"), decimal_places=2, description="Library fine amount to sync into OTHER fee"
+    )
+    remarks: Optional[str] = Field(
+        None, max_length=500, description="Reason or note stored in library_book_borrow.remarks"
+    )
+    updated_by: int = Field(..., ge=1, description="Staff user_id assessing or waiving the fine")
+    waive_fine: bool = Field(False, description="Set true to waive an unpaid PENDING fine")
+    returned_to: Optional[int] = Field(
+        None, ge=1, description="Staff user_id receiving return if transitioning to RETURNED"
+    )
+
+    @field_validator("remarks", mode="before")
+    @classmethod
+    def clean_remarks(cls, v: Optional[str]) -> Optional[str]:
+        return _strip_optional(v)
+
+    @model_validator(mode="after")
+    def validate_waiver_rules(self) -> "LibraryBorrowAssessFineRequest":
+        if self.waive_fine and self.fine_amount <= Decimal("0.00"):
+            raise ValueError("waive_fine requires a positive fine_amount")
+        return self
+
+
+class LibraryFinePaymentRequest(BaseModel):
+    """Payload to settle a PENDING library fine and log an OTHER fee payment transaction."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    payment_method: FinePaymentMethodEnum = Field(..., description="Finance payment method")
+    collected_by: int = Field(..., ge=1, description="Finance/staff user_id recording payment")
+    amount: Optional[Decimal] = Field(
+        None, gt=Decimal("0.00"), decimal_places=2, description="Must match fine_amount when specified"
+    )
+    payment_gateway: Optional[str] = Field(None, max_length=50)
+    gateway_transaction_id: Optional[str] = Field(None, max_length=100)
+    transaction_reference: Optional[str] = Field(None, max_length=100)
+    receipt_number: Optional[str] = Field(
+        None, pattern=r"^FEE-\d{4}-\d{6}$", description="Optional FEE-YYYY-NNNNNN receipt"
+    )
+    remarks: Optional[str] = Field(None, max_length=500, description="Payment history remark")
+
+    @field_validator("remarks", "payment_gateway", "gateway_transaction_id", "transaction_reference", mode="before")
+    @classmethod
+    def clean_strings(cls, v: Optional[str]) -> Optional[str]:
+        return _strip_optional(v)
+
+
+class LibraryBorrowFineResponse(BaseModel):
+    """Response representation of a library_book_borrow row with fine audit fields."""
+
+    model_config = ConfigDict(from_attributes=True, extra="ignore")
+
+    borrow_id: int
+    school_id: int
+    branch_id: int
+    academic_year_id: int
+    student_id: int
+    class_id: int
+    section_id: int
+    book_id: int
+    book_copy_id: int
+    borrow_status: BorrowStatusEnum
+    borrowed_at: datetime
+    due_date: date
+    returned_at: Optional[datetime] = None
+    remarks: Optional[str] = None
+    fine_amount: Decimal = Decimal("0.00")
+    fine_status: FineStatusEnum = FineStatusEnum.NONE
+    updated_at: Optional[datetime] = None
+    updated_by: Optional[int] = None
+    is_active: bool = True
+
+    @model_validator(mode="after")
+    def validate_fine_consistency(self) -> "LibraryBorrowFineResponse":
+        if self.fine_amount == Decimal("0.00") and self.fine_status != FineStatusEnum.NONE:
+            raise ValueError("Zero fine_amount must have fine_status = NONE")
+        if self.fine_amount > Decimal("0.00"):
+            if self.fine_status == FineStatusEnum.NONE:
+                raise ValueError("Positive fine_amount requires PENDING, PAID, or WAIVED fine_status")
+            if self.borrow_status == BorrowStatusEnum.ACTIVE:
+                raise ValueError("Fines cannot be assessed on ACTIVE borrows")
+        return self
